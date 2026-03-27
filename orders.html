@@ -1,0 +1,847 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>KSX ADMIN | Order Manager</title>
+    <link rel="stylesheet" href="base.css?v=2.0">
+    <link rel="stylesheet" href="admin.css?v=2.0">
+    <link href="https://cdn.jsdelivr.net/npm/remixicon@3.5.0/fonts/remixicon.css" rel="stylesheet">
+    <link
+        href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Rajdhani:wght@500;600;700&family=Inter:wght@300;400;500;600&display=swap"
+        rel="stylesheet">
+
+    <!-- Firebase SDK -->
+    <script src="https://www.gstatic.com/firebasejs/10.11.0/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.11.0/firebase-database-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.11.0/firebase-auth-compat.js"></script>
+    <!-- Data & Firebase Init -->
+    <script src="data.js?v=1.1"></script>
+    <style>
+        .status-wait {
+            background: rgba(255, 174, 0, 0.1);
+            color: #ffae00;
+            border: 1px solid rgba(255, 174, 0, 0.2);
+            box-shadow: 0 0 15px rgba(255, 174, 0, 0.1);
+            animation: pulse-wait 2s infinite ease-in-out;
+        }
+
+        @keyframes pulse-wait {
+
+            0%,
+            100% {
+                opacity: 1;
+                transform: scale(1);
+            }
+
+            50% {
+                opacity: 0.8;
+                transform: scale(0.98);
+            }
+        }
+
+        .status-completed {
+            background: rgba(0, 255, 136, 0.1);
+            color: #00ff88;
+            border: 1px solid rgba(0, 255, 136, 0.2);
+            box-shadow: 0 0 15px rgba(0, 255, 136, 0.1);
+        }
+
+        .status-cancelled {
+            background: rgba(255, 30, 30, 0.1);
+            color: #ff1e1e;
+            border: 1px solid rgba(255, 30, 30, 0.2);
+        }
+
+        .order-proof-img {
+            width: 70px;
+            height: 44px;
+            object-fit: cover;
+            border-radius: 10px;
+            cursor: pointer;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            transition: all 0.4s cubic-bezier(0.165, 0.84, 0.44, 1);
+            box-shadow: 0 5px 15px rgba(0, 0, 0, 0.3);
+        }
+
+        .order-proof-img:hover {
+            transform: scale(1.15) rotate(2deg);
+            border-color: var(--accent-cyan);
+            box-shadow: 0 10px 25px rgba(0, 242, 255, 0.2);
+        }
+
+        /* === MODERN SEGMENTED TABS === */
+        .tabs-container {
+            background: rgba(255, 255, 255, 0.03);
+            border: 1px solid rgba(255, 255, 255, 0.05);
+            padding: 5px;
+            border-radius: 18px;
+            display: inline-flex;
+            gap: 5px;
+            margin-bottom: 3rem;
+            position: relative;
+        }
+
+        .order-tab {
+            font-family: 'Orbitron';
+            font-size: 0.65rem;
+            font-weight: 700;
+            color: rgba(255, 255, 255, 0.4);
+            cursor: pointer;
+            padding: 0.8rem 1.8rem;
+            border-radius: 14px;
+            transition: all 0.4s cubic-bezier(0.165, 0.84, 0.44, 1);
+            display: flex;
+            align-items: center;
+            gap: 0.8rem;
+            letter-spacing: 2px;
+            position: relative;
+            z-index: 2;
+            text-transform: uppercase;
+        }
+
+        .order-tab:hover {
+            color: #fff;
+            background: rgba(255, 255, 255, 0.03);
+        }
+
+        .order-tab.active {
+            color: #fff;
+            background: rgba(255, 255, 255, 0.08);
+            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.2);
+        }
+
+        .order-tab.active i {
+            color: var(--primary-red);
+            filter: drop-shadow(0 0 5px var(--primary-red));
+        }
+
+        .tab-badge {
+            background: rgba(0, 0, 0, 0.3);
+            padding: 2px 8px;
+            border-radius: 6px;
+            font-size: 0.6rem;
+            color: rgba(255, 255, 255, 0.5);
+            border: 1px solid rgba(255, 255, 255, 0.05);
+            font-family: 'Space Grotesk';
+        }
+
+        .order-tab.active .tab-badge {
+            background: var(--primary-red);
+            color: #fff;
+            border-color: transparent;
+            font-weight: 900;
+        }
+
+        /* === REFINED TABLE === */
+        .admin-table-container {
+            background: rgba(10, 10, 15, 0.2);
+            border-radius: 30px;
+            padding: 0.5rem;
+            border: 1px solid rgba(255, 255, 255, 0.03);
+        }
+
+        .admin-table {
+            border-spacing: 0 0.6rem;
+            border-collapse: separate;
+        }
+
+        .admin-table thead th {
+            padding: 1.5rem;
+            font-family: 'Orbitron';
+            font-size: 0.65rem;
+            color: rgba(255, 255, 255, 0.25);
+            letter-spacing: 3px;
+            border: none;
+        }
+
+        .admin-table tbody tr {
+            background: rgba(255, 255, 255, 0.02);
+            border-radius: 16px;
+            transition: all 0.3s cubic-bezier(0.165, 0.84, 0.44, 1);
+        }
+
+        .admin-table tbody tr:hover {
+            background: rgba(255, 255, 255, 0.05);
+            transform: scale(1.005) translateY(-2px);
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.3);
+        }
+
+        .admin-table td {
+            padding: 1.2rem 1.5rem;
+            border: none;
+            font-family: 'Inter', sans-serif;
+        }
+
+        .admin-table td:first-child {
+            border-radius: 16px 0 0 16px;
+        }
+
+        .admin-table td:last-child {
+            border-radius: 0 16px 16px 0;
+        }
+
+        /* === MODAL OVERLAY & SHOW STATE === */
+        .modal-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100vw;
+            height: 100vh;
+            background: rgba(4, 2, 2, 0.9);
+            backdrop-filter: blur(12px);
+            z-index: 10000;
+            display: none;
+            align-items: center;
+            justify-content: center;
+            opacity: 0;
+            transition: all 0.4s ease;
+            pointer-events: none;
+        }
+
+        .modal-overlay.show {
+            display: flex;
+            opacity: 1;
+            pointer-events: auto;
+        }
+
+        .detail-card {
+            background: rgba(13, 8, 8, 0.98);
+            border: 1px solid rgba(255, 255, 255, 0.08);
+            border-radius: 24px;
+            padding: 2.5rem;
+            box-shadow: 0 40px 100px rgba(0, 0, 0, 0.9);
+            max-width: 600px;
+            width: 90%;
+            position: relative;
+            transform: translateY(20px) scale(0.98);
+            transition: all 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.1);
+        }
+
+        .modal-overlay.show .detail-card {
+            transform: translateY(0) scale(1);
+        }
+
+        .detail-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 1.5rem;
+            margin-bottom: 2rem;
+        }
+
+        .detail-item {
+            display: flex;
+            flex-direction: column;
+            gap: 0.3rem;
+        }
+
+        .detail-label {
+            font-family: 'Rajdhani';
+            font-size: 0.65rem;
+            color: rgba(255, 255, 255, 0.3);
+            text-transform: uppercase;
+            letter-spacing: 2px;
+            font-weight: 700;
+        }
+
+        .detail-value {
+            font-family: 'Space Grotesk';
+            font-size: 1rem;
+            color: #fff;
+            font-weight: 600;
+        }
+
+        .detail-value code {
+            font-family: 'JetBrains Mono', monospace;
+            background: rgba(255, 37, 37, 0.05);
+            padding: 2px 8px;
+            border-radius: 6px;
+            color: var(--primary-red);
+            border: 1px solid rgba(255, 37, 37, 0.1);
+        }
+
+        .detail-proof-preview {
+            grid-column: span 2;
+            border: 1px solid rgba(255, 255, 255, 0.05);
+            border-radius: 16px;
+            overflow: hidden;
+            background: #000;
+            height: 250px;
+            cursor: pointer;
+        }
+
+        .detail-proof-preview img {
+            width: 100%;
+            height: 100%;
+            object-fit: contain;
+        }
+    </style>
+</head>
+
+<body class="admin-body">
+    <div id="site-bg"></div>
+    <div id="ksx-toast"></div>
+
+    <div class="stats-layout">
+        <aside class="stats-sidebar">
+            <button class="collapse-btn" id="sidebar-toggle-btn" onclick="toggleSidebar()">
+                <i class="ri-arrow-left-s-line"></i>
+            </button>
+            <div class="sidebar-logo" style="gap: 1.5rem;">
+                <img src="logo.png" alt="KSX"
+                    style="height: 48px; width: auto; filter: drop-shadow(0 0 10px rgba(255,31,31,0.3));">
+                <div style="display: flex; flex-direction: column;">
+                    <span
+                        style="font-family:'Orbitron',sans-serif;font-size:1rem;font-weight:900;color:#fff;line-height:1;letter-spacing:0px;">KSX
+                        <span style="color:#ff2525;">ADMIN</span></span>
+                    <span
+                        style="font-size: 0.7rem; font-family: 'Rajdhani'; color: #ff2525; font-weight: 800; letter-spacing: 2px;">ORDER
+                        MANAGER V1.0</span>
+                </div>
+            </div>
+
+            <nav class="sidebar-nav">
+                <a href="stats.html" class="sidebar-link"><i class="ri-dashboard-fill"></i> <span>DASHBOARD</span></a>
+                <a href="orders.html" class="sidebar-link active"><i class="ri-shopping-cart-2-fill"></i> <span>ORDER
+                        MANAGER</span></a>
+                <a href="database.html" class="sidebar-link"><i class="ri-key-2-fill"></i> <span>DATABASE</span></a>
+
+                <div class="sidebar-section-label">ANDROID KSX</div>
+                <a href="products.html?platform=android" class="sidebar-link">
+                    <i class="ri-android-line"></i> <span>PRODUCTS</span>
+                </a>
+                <a href="downloads.html?platform=android" class="sidebar-link">
+                    <i class="ri-add-box-line"></i> <span>ADD ITEM</span>
+                </a>
+
+                <div class="sidebar-section-label">COMPUTER KSX</div>
+                <a href="products.html?platform=pc" class="sidebar-link">
+                    <i class="ri-computer-line"></i> <span>PRODUCTS</span>
+                </a>
+                <a href="downloads.html?platform=pc" class="sidebar-link">
+                    <i class="ri-add-box-line"></i> <span>ADD ITEM</span>
+                </a>
+
+                <div class="sidebar-section-label">MANAGEMENT</div>
+                <a href="news.html" class="sidebar-link"><i class="ri-newspaper-line"></i> <span>NEWS</span></a>
+                <a href="testimonials.html" class="sidebar-link"><i class="ri-chat-smile-3-fill"></i>
+                    <span>TESTIMONIALS</span></a>
+                <a href="payment.html" class="sidebar-link"><i class="ri-secure-payment-fill"></i>
+                    <span>PAYMENTS</span></a>
+            </nav>
+
+            <div style="margin-top: auto;">
+                <a href="#" onclick="logout()" class="sidebar-link" style="color: var(--primary-red);"><i
+                        class="ri-logout-box-r-line"></i> <span>EXIT SYSTEM</span></a>
+            </div>
+        </aside>
+
+        <!-- Mobile Toggle Button -->
+        <button class="mobile-menu-toggle" onclick="toggleMobileNav()">
+            <i class="ri-menu-4-fill" id="menu-icon"></i>
+        </button>
+
+        <main class="stats-content">
+            <header class="dashboard-header"
+                style="display: flex; justify-content: space-between; align-items: flex-end; margin-bottom: 2.5rem;">
+                <div>
+                    <h1 class="dashboard-title"
+                        style="font-family:'Orbitron'; font-size: 1.8rem; letter-spacing: 2px; margin-bottom: 0.3rem; color:#fff;">
+                        ORDER <span style="color:var(--primary-red);">HUB</span>
+                    </h1>
+                    <div style="display: flex; align-items: center; gap: 0.8rem;">
+                        <p
+                            style="font-family:'Rajdhani'; color:rgba(255,255,255,0.3); font-weight: 600; font-size: 0.8rem; letter-spacing: 1px; text-transform: uppercase; margin:0;">
+                            Live Transaction Monitor
+                        </p>
+                    </div>
+                </div>
+                <div style="text-align: right;">
+                    <span id="order-sync-status"
+                        style="font-size: 0.6rem; color:var(--primary-red); font-family:'Orbitron'; font-weight: 900; letter-spacing: 2px; text-transform: uppercase;">
+                        FEED: ACTIVE
+                    </span>
+                </div>
+            </header>
+
+            <div class="admin-body-content">
+                <div class="admin-card">
+                    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom: 2rem;">
+                        <h2 class="admin-title">ORDER LIST</h2>
+                        <div
+                            style="background:var(--primary-dim); padding:0.3rem 0.8rem; border-radius:30px; border:1px solid var(--border-red); font-size:0.75rem; font-family:'Orbitron';">
+                            <span id="order-count">0</span> ORDERS
+                        </div>
+                    </div>
+
+                    <div class="tabs-container">
+                        <div class="order-tab active" id="tab-wait" onclick="switchTab('wait')">
+                            <i class="ri-time-line"></i> PENDING
+                            <span class="tab-badge" id="count-wait">0</span>
+                        </div>
+                        <div class="order-tab" id="tab-all" onclick="switchTab('all')">
+                            <i class="ri-list-check"></i> ALL
+                            <span class="tab-badge" id="count-all">0</span>
+                        </div>
+                        <div class="order-tab" id="tab-completed" onclick="switchTab('completed')">
+                            <i class="ri-checkbox-circle-line"></i> DONE
+                            <span class="tab-badge" id="count-completed">0</span>
+                        </div>
+                    </div>
+
+                    <!-- Platform Filter -->
+                    <div class="tabs-container" style="margin-bottom: 2rem; margin-top: -1.5rem;">
+                        <div class="order-tab active" id="ptab-all" onclick="switchPlatform('all')"
+                            style="padding: 0.5rem 1.2rem;">
+                            <i class="ri-apps-line"></i> SEMUA
+                            <span class="tab-badge" id="pcount-all">0</span>
+                        </div>
+                        <div class="order-tab" id="ptab-android" onclick="switchPlatform('android')"
+                            style="padding: 0.5rem 1.2rem;">
+                            <i class="ri-android-line"></i> ANDROID
+                            <span class="tab-badge" id="pcount-android">0</span>
+                        </div>
+                        <div class="order-tab" id="ptab-pc" onclick="switchPlatform('pc')"
+                            style="padding: 0.5rem 1.2rem;">
+                            <i class="ri-computer-line"></i> COMPUTER
+                            <span class="tab-badge" id="pcount-pc">0</span>
+                        </div>
+                    </div>
+
+                    <!-- Tab Action Bar -->
+                    <div id="tab-actions"
+                        style="display:none; margin-bottom:1rem; padding:0.75rem 1rem; background:rgba(255,37,37,0.05); border:1px solid rgba(255,37,37,0.12); border-radius:14px; display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:0.8rem;">
+                        <span id="tab-actions-info"
+                            style="font-family:'Rajdhani'; font-size:0.8rem; color:rgba(255,255,255,0.4); letter-spacing:1px;"></span>
+                        <button id="tab-actions-btn" onclick=""
+                            style="display:none; background:rgba(255,37,37,0.12); border:1px solid rgba(255,37,37,0.25); color:#ff5555; padding:0.45rem 1rem; border-radius:10px; font-family:'Rajdhani'; font-size:0.75rem; font-weight:700; letter-spacing:1px; cursor:pointer;"></button>
+                    </div>
+
+                    <div class="admin-table-container">
+                        <div style="overflow-x: auto;">
+                            <table class="admin-table">
+                                <thead>
+                                    <tr>
+                                        <th>DATE</th>
+                                        <th>PLATFORM</th>
+                                        <th>PRODUCT</th>
+                                        <th>WHATSAPP</th>
+                                        <th>PROOF</th>
+                                        <th>STATUS</th>
+                                        <th>ACTIONS</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="order-list-body">
+                                    <!-- Orders will be injected here -->
+                                    <tr>
+                                        <td colspan="7"
+                                            style="text-align:center; padding:5rem; color:rgba(255,255,255,0.1); font-family: 'Orbitron'; letter-spacing: 5px;">
+                                            SINKRONISASI DATA...</td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <!-- Order Detail Modal -->
+    <div id="order-detail-overlay" class="modal-overlay">
+        <div class="detail-card">
+            <div
+                style="display:flex; justify-content:space-between; align-items:center; margin-bottom: 2rem; border-bottom: 1px solid rgba(255,255,255,0.05); padding-bottom: 1.5rem;">
+                <h2 class="admin-title" style="margin: 0; font-size: 1rem; letter-spacing: 3px;">ORDER DETAIL</h2>
+                <div id="modal-status-badge"></div>
+            </div>
+
+            <div id="order-details-content" class="detail-grid"></div>
+
+            <div style="display:flex; gap:1rem; margin-top: 1rem;">
+                <button id="confirm-order-btn" class="admin-btn"
+                    style="background: #00ff88; color: #000; font-weight: 900; border:none; flex:2; height: 50px;">ACTIVATE
+                    LICENSE</button>
+                <button id="cancel-order-btn" class="admin-btn btn-secondary"
+                    style="flex:1; height: 50px; font-size: 0.7rem;">REJECT</button>
+                <button onclick="closeDetail()" class="admin-btn btn-secondary"
+                    style="border:none; width: 80px; height: 50px; font-size: 0.7rem;">CLOSE</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Custom Action Modal (Replacement for confirm/alert) -->
+    <div id="action-modal-overlay" class="modal-overlay">
+        <div class="ksx-modal">
+            <i id="action-icon" class="ri-question-line modal-icon"></i>
+            <h3 id="action-title" class="modal-title">KONFIRMASI</h3>
+            <p id="action-desc" class="modal-desc">Apakah anda yakin ingin melanjutkan?</p>
+            <div class="modal-actions">
+                <button id="action-cancel-btn" class="admin-btn btn-secondary"
+                    style="border:none; background: rgba(255,255,255,0.05); cursor:pointer;">BATAL</button>
+                <button id="action-confirm-btn" class="admin-btn"
+                    style="background:#ff2525; color:#fff; border:none; box-shadow: 0 0 20px rgba(255,37,37,0.3); border-radius:14px; cursor:pointer;">SAYUR!</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        firebase.auth().onAuthStateChanged(async (user) => {
+            if (user) {
+                const isAdmin = await verifyAdminSession();
+                if (!isAdmin) {
+                    window.location.href = "index.html";
+                    return;
+                }
+                startOrderListener();
+            } else {
+                window.location.href = "index.html";
+            }
+        });
+
+        const listBody = document.getElementById('order-list-body');
+        let currentOrders = [];
+        let seenOrderIds = new Set();
+        let isFirstLoad = true;
+        let currentTab = 'wait';
+        let currentPlatform = 'all';
+
+        function switchTab(tab) {
+            currentTab = tab;
+            document.querySelectorAll('.order-tab[id^="tab-"]').forEach(t => t.classList.remove('active'));
+            document.getElementById('tab-' + tab).classList.add('active');
+            renderOrders();
+        }
+
+        function switchPlatform(platform) {
+            currentPlatform = platform;
+            document.querySelectorAll('.order-tab[id^="ptab-"]').forEach(t => t.classList.remove('active'));
+            document.getElementById('ptab-' + platform).classList.add('active');
+            renderOrders();
+        }
+
+        const notifySound = new Audio('https://assets.mixkit.co/active_storage/sfx/2869/2869-preview.mp3');
+
+        function startOrderListener() {
+            firebase.database().ref('orders').on('value', (snap) => {
+                const data = snap.val();
+
+                currentOrders = [];
+                let hasNewWaitOrder = false;
+
+                if (data && typeof data === 'object') {
+                    Object.keys(data).forEach(key => {
+                        const order = data[key];
+                        if (order && typeof order === 'object') {
+                            order.id = key;
+                            if (!order.timestamp) order.timestamp = Date.now();
+                            if (!order.status) order.status = 'wait';
+                            currentOrders.push(order);
+
+                            const status = order.status.toLowerCase();
+                            if (!isFirstLoad && status === 'wait' && !seenOrderIds.has(key)) {
+                                hasNewWaitOrder = true;
+                            }
+                            seenOrderIds.add(key);
+                        }
+                    });
+                }
+
+                if (hasNewWaitOrder) {
+                    notifySound.play().catch(e => console.warn("Audio blocked:", e));
+                    showToast("🔔 NEW ORDER RECEIVED!");
+                }
+
+                // Update status counts
+                const waits = currentOrders.filter(o => (o.status || 'wait').toLowerCase() === 'wait').length;
+                const completed = currentOrders.filter(o => (o.status || '').toLowerCase() === 'completed').length;
+                document.getElementById('count-wait').innerText = waits;
+                document.getElementById('count-all').innerText = currentOrders.length;
+                document.getElementById('count-completed').innerText = completed;
+
+                // Update platform counts (all orders regardless of status tab)
+                document.getElementById('pcount-all').innerText = currentOrders.length;
+                document.getElementById('pcount-android').innerText = currentOrders.filter(o => (o.platform || '').toLowerCase() === 'android').length;
+                document.getElementById('pcount-pc').innerText = currentOrders.filter(o => (o.platform || '').toLowerCase() === 'pc').length;
+
+                isFirstLoad = false;
+                renderOrders();
+            }, (err) => {
+                console.error("Firebase Listener Error:", err);
+                alert("DATABASE ERROR: " + err.message);
+            });
+        }
+
+        function renderOrders() {
+            let filtered = currentOrders;
+            const tab = currentTab.toLowerCase();
+            const platform = currentPlatform.toLowerCase();
+
+            // Filter by status tab
+            if (tab === 'wait') {
+                filtered = filtered.filter(o => (o.status || 'wait').toLowerCase() === 'wait');
+            } else if (tab === 'completed') {
+                filtered = filtered.filter(o => (o.status || '').toLowerCase() === 'completed');
+            }
+
+            // Filter by platform tab
+            if (platform !== 'all') {
+                filtered = filtered.filter(o => (o.platform || '').toLowerCase() === platform);
+            }
+
+            // Update action bar
+            const actionBar = document.getElementById('tab-actions');
+            const actionInfo = document.getElementById('tab-actions-info');
+            const actionBtn = document.getElementById('tab-actions-btn');
+
+            if (tab === 'completed' && filtered.length > 0) {
+                actionBar.style.display = 'flex';
+                actionInfo.textContent = `${filtered.length} completed order ditemukan — bisa dihapus semua`;
+                actionBtn.style.display = 'block';
+                actionBtn.innerHTML = '<i class="ri-delete-bin-line"></i> HAPUS SEMUA COMPLETED';
+                actionBtn.onclick = deleteAllCompleted;
+            } else if (tab === 'wait' && filtered.length === 0) {
+                actionBar.style.display = 'flex';
+                actionInfo.textContent = 'Tidak ada order pending baru. Order lama muncul di tab ALL atau DONE.';
+                actionBtn.style.display = 'none';
+            } else {
+                actionBar.style.display = 'none';
+            }
+
+            if (filtered.length === 0) {
+                listBody.innerHTML = `<tr><td colspan="7" style="text-align:center; padding:3rem; color:rgba(255,255,255,0.2);">NO ORDERS FOUND</td></tr>`;
+                return;
+            }
+
+            const sorted = filtered.sort((a, b) => b.timestamp - a.timestamp);
+            document.getElementById('order-count').innerText = sorted.length;
+
+            listBody.innerHTML = sorted.map(o => {
+                const date = new Date(o.timestamp).toLocaleString('id-ID', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' });
+                const statusStr = (o.status || 'wait').toLowerCase();
+                const plt = (o.platform || 'unknown').toLowerCase();
+                const pltColor = plt === 'android' ? '#00ff88' : plt === 'pc' ? '#00f2ff' : '#ffae00';
+                const pltIcon = plt === 'android' ? 'ri-android-line' : plt === 'pc' ? 'ri-computer-line' : 'ri-question-line';
+
+                // Action buttons — styled pill buttons
+                const btnView = `<button onclick="viewOrder('${o.id}')" title="Lihat Detail" style="display:inline-flex;align-items:center;gap:5px;background:rgba(255,255,255,0.07);border:1px solid rgba(255,255,255,0.1);color:#fff;padding:5px 12px;border-radius:20px;font-size:0.65rem;font-family:'Rajdhani';font-weight:700;letter-spacing:1px;cursor:pointer;transition:all 0.2s;" onmouseover="this.style.background='rgba(255,255,255,0.15)'" onmouseout="this.style.background='rgba(255,255,255,0.07)'"><i class='ri-eye-line'></i> DETAIL</button>`;
+
+                const btnReject = statusStr === 'wait'
+                    ? `<button onclick="quickReject('${o.id}')" title="Tolak" style="display:inline-flex;align-items:center;gap:5px;background:rgba(255,174,0,0.1);border:1px solid rgba(255,174,0,0.2);color:#ffae00;padding:5px 12px;border-radius:20px;font-size:0.65rem;font-family:'Rajdhani';font-weight:700;letter-spacing:1px;cursor:pointer;transition:all 0.2s;" onmouseover="this.style.background='rgba(255,174,0,0.25)'" onmouseout="this.style.background='rgba(255,174,0,0.1)'"><i class='ri-close-line'></i> REJECT</button>` : '';
+
+                const btnDel = `<button onclick="deleteOrder('${o.id}')" title="Hapus" style="display:inline-flex;align-items:center;gap:5px;background:rgba(255,37,37,0.08);border:1px solid rgba(255,37,37,0.15);color:#ff4444;padding:5px 12px;border-radius:20px;font-size:0.65rem;font-family:'Rajdhani';font-weight:700;letter-spacing:1px;cursor:pointer;transition:all 0.2s;" onmouseover="this.style.background='rgba(255,37,37,0.2)'" onmouseout="this.style.background='rgba(255,37,37,0.08)'"><i class='ri-delete-bin-line'></i></button>`;
+
+                return `
+                    <tr>
+                        <td style="font-size:0.8rem; opacity:0.6;">${date}</td>
+                        <td><span style="display:inline-flex;align-items:center;gap:5px;color:${pltColor};font-weight:900;font-size:0.8rem;"><i class="${pltIcon}"></i>${plt.toUpperCase()}</span></td>
+                        <td style="font-weight:700;">${o.product_name || 'Generic'}</td>
+                        <td style="font-family:Rajdhani;">${o.whatsapp || 'N/A'}</td>
+                        <td><img src="${o.proof_url}" class="order-proof-img" onclick="window.open('${o.proof_url}', '_blank')"></td>
+                        <td><span class="status-badge status-${statusStr}">${statusStr.toUpperCase()}</span></td>
+                        <td style="white-space:nowrap;">
+                            <div style="display:flex;gap:6px;align-items:center;">
+                                ${btnView}
+                                ${btnReject}
+                                ${btnDel}
+                            </div>
+                        </td>
+                    </tr>
+                `;
+            }).join('');
+        }
+
+        async function deleteAllCompleted() {
+            const completed = currentOrders.filter(o => (o.status || '').toLowerCase() === 'completed');
+            if (completed.length === 0) return;
+            const ok = await showActionModal(
+                "HAPUS SEMUA COMPLETED?",
+                `Ini akan hapus ${completed.length} order selesai dari Firebase. Data akun user TIDAK ikut terhapus.`,
+                "HAPUS SEMUANYA!",
+                "ri-delete-bin-line"
+            );
+            if (!ok) return;
+            const btn = document.getElementById('tab-actions-btn');
+            btn.disabled = true;
+            btn.textContent = 'MENGHAPUS...';
+            try {
+                await Promise.all(completed.map(o => firebase.database().ref('orders/' + o.id).remove()));
+                showToast(`🗑️ ${completed.length} order berhasil dihapus!`);
+            } catch (err) {
+                alert('GAGAL HAPUS: ' + err.message);
+                btn.disabled = false;
+            }
+        }
+
+        async function quickReject(id) {
+            const order = currentOrders.find(o => o.id === id);
+            if (order) rejectOrder(order);
+        }
+
+        let selectedOrderId = null;
+        function viewOrder(id) {
+            const order = currentOrders.find(o => o.id === id);
+            if (!order) return;
+            selectedOrderId = id;
+
+            const statusStr = (order.status || 'wait').toLowerCase();
+            document.getElementById('modal-status-badge').innerHTML = `<span class="status-badge status-${statusStr}">${statusStr.toUpperCase()}</span>`;
+
+            const content = document.getElementById('order-details-content');
+            content.innerHTML = `
+                <div class="detail-item"><span class="detail-label">PLATFORM</span><span class="detail-value" style="color:var(--accent-gold); font-weight:900;">${order.platform ? order.platform.toUpperCase() : 'UNKNOWN'}</span></div>
+                <div class="detail-item"><span class="detail-label">DATE</span><span class="detail-value">${new Date(order.timestamp).toLocaleString('id-ID')}</span></div>
+                <div class="detail-item"><span class="detail-label">PRODUCT</span><span class="detail-value">${order.product_name}</span></div>
+                <div class="detail-item"><span class="detail-label">METODE PEMBAYARAN</span><span class="detail-value" style="font-family:'Rajdhani'; color:var(--accent-gold);">${order.payment_method || 'MANUAL / UPLOAD'}</span></div>
+                <div class="detail-item"><span class="detail-label">WHATSAPP</span><span class="detail-value" style="font-family:'Rajdhani'; color:var(--accent-gold);">${order.whatsapp}</span></div>
+                <div style="grid-column: span 2; border-top: 1px solid rgba(255,255,255,0.05); padding-top: 1rem; margin-top: 0.5rem;">
+                    <span class="detail-label" style="display:block; margin-bottom: 0.8rem; color:var(--primary-red);">REQUESTED CREDENTIALS</span>
+                    <div style="display: flex; gap: 1rem;">
+                        <div class="detail-item" style="flex:1; background:rgba(255,255,255,0.03); padding: 1rem; border-radius: 12px;"><span class="detail-label">USERNAME</span><span class="detail-value" style="color:#00ff88; font-size:1.2rem;">${order.username}</span></div>
+                        <div class="detail-item" style="flex:1; background:rgba(255,255,255,0.03); padding: 1rem; border-radius: 12px;"><span class="detail-label">PASSWORD / PIN</span><span class="detail-value"><code>${order.password}</code></span></div>
+                    </div>
+                </div>
+                <div class="detail-proof-preview" style="height: auto; min-height: 250px; background: rgba(0,0,0,0.5); padding: 1rem; border-radius: 16px;">
+                    <span class="detail-label" style="display:block; margin-bottom: 0.8rem; text-align:center;">FOTO BUKTI PEMBAYARAN</span>
+                    <img src="${order.proof_url}" onclick="window.open('${order.proof_url}', '_blank')" style="border-radius: 8px; max-height: 400px; width: 100%; object-fit: contain;">
+                </div>
+            `;
+
+            const confirmBtn = document.getElementById('confirm-order-btn');
+            const cancelBtn = document.getElementById('cancel-order-btn');
+
+            if (statusStr !== 'wait') {
+                confirmBtn.style.display = 'none';
+                cancelBtn.style.display = 'none';
+            } else {
+                confirmBtn.style.display = 'block';
+                cancelBtn.style.display = 'block';
+                confirmBtn.onclick = () => confirmOrder(order);
+                cancelBtn.onclick = () => rejectOrder(order);
+            }
+
+            document.getElementById('order-detail-overlay').classList.add('show');
+        }
+
+        function closeDetail() {
+            document.querySelectorAll('.modal-overlay').forEach(m => m.classList.remove('show'));
+        }
+
+        // --- PREMIUM ACTION MODAL ---
+        function showActionModal(title, desc, confirmText = "SAYUR!", icon = "ri-question-line") {
+            return new Promise((resolve) => {
+                const overlay = document.getElementById('action-modal-overlay');
+                document.getElementById('action-title').innerText = title;
+                document.getElementById('action-desc').innerText = desc;
+                document.getElementById('action-confirm-btn').innerText = confirmText;
+
+                const iconEl = document.getElementById('action-icon');
+                iconEl.className = 'modal-icon ' + icon;
+
+                overlay.classList.add('show');
+
+                const close = (res) => {
+                    overlay.classList.remove('show');
+                    resolve(res);
+                };
+
+                document.getElementById('action-confirm-btn').onclick = () => close(true);
+                document.getElementById('action-cancel-btn').onclick = () => close(false);
+                overlay.onclick = (e) => { if (e.target === overlay) close(false); };
+            });
+        }
+
+        async function confirmOrder(order) {
+            const ok = await showActionModal(
+                "KONFIRMASI AKTIVASI",
+                `Konfirmasi pembayaran & aktivasi akun ${order.username}? Lisensi akan otomatis aktif sampai 2030.`,
+                "AKTIVASI!",
+                "ri-shield-check-line"
+            );
+            if (!ok) return;
+
+            const btn = document.getElementById('confirm-order-btn');
+            btn.disabled = true;
+            btn.innerText = "ACTIVATING...";
+
+            try {
+                // 1. Create User Account in Database (Auto 2030)
+                const expiryDate = "2030-01-01";
+                const userData = {
+                    username: order.username,
+                    key: order.password,
+                    expired: expiryDate,
+                    isMember: true,
+                    isDev: false,
+                    maxUsers: 1,
+                    web_hwid: order.uid_owner, // Lock to the UID of the person who paid
+                    created_at: new Date().toISOString()
+                };
+                await KSXData.saveUser(order.platform, userData);
+
+                // 2. Update Order Status
+                await KSXData.updateOrder(order.id, { status: 'completed' });
+
+                // Update lokal modal state
+                order.status = 'completed';
+                renderOrders();
+                showToast("✅ ORDER CONFIRMED & ACCOUNT CREATED!");
+                setTimeout(closeDetail, 1000);
+            } catch (err) {
+                alert("ERROR: " + err.message);
+            } finally {
+                btn.disabled = false;
+                btn.innerText = "ACTIVATE LICENSE";
+            }
+        }
+
+        async function rejectOrder(order) {
+            const ok = await showActionModal(
+                "BATALKAN ORDER",
+                `Apakah Anda yakin ingin membatalkan order dari ${order.whatsapp}?`,
+                "BATALKAN",
+                "ri-close-circle-line"
+            );
+            if (!ok) return;
+
+            try {
+                await KSXData.updateOrder(order.id, { status: 'cancelled' });
+                showToast("❌ ORDER CANCELLED");
+                closeDetail();
+            } catch (err) { alert(err.message); }
+        }
+
+        async function deleteOrder(id) {
+            const ok = await showActionModal(
+                "HAPUS ORDER",
+                "Hapus rekaman order ini secara permanen dari database?",
+                "HAPUS!",
+                "ri-delete-bin-2-line"
+            );
+            if (!ok) return;
+
+            try {
+                await KSXData.deleteOrder(id);
+                showToast("🗑️ RECORD DELETED");
+            } catch (err) { alert(err.message); }
+        }
+
+        function showToast(msg) {
+            const toast = document.getElementById('ksx-toast');
+            toast.innerText = msg;
+            toast.classList.add('show');
+            setTimeout(() => toast.classList.remove('show'), 3000);
+        }
+
+        function toggleSidebar() {
+            document.querySelector('.stats-layout').classList.toggle('sidebar-collapsed');
+        }
+
+        function logout() {
+            firebase.auth().signOut().then(() => window.location.href = "index.html");
+        }
+    </script>
+</body>
+
+</html>

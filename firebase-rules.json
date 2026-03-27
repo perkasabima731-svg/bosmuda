@@ -1,0 +1,89 @@
+{
+    "rules": {
+        "admins": {
+            "$uid": {
+                ".read": "auth != null && auth.uid == $uid",
+                ".write": "false"
+            }
+        },
+        "products": {
+            ".read": "true",
+            ".write": "auth != null && root.child('admins').child(auth.uid).exists()"
+        },
+        "news": {
+            ".read": "true",
+            ".write": "auth != null && root.child('admins').child(auth.uid).exists()"
+        },
+        "payment_settings": {
+            ".read": "auth != null && root.child('admins').child(auth.uid).exists()",
+            ".write": "auth != null && root.child('admins').child(auth.uid).exists()"
+        },
+        "users": {
+            ".read": "auth != null && root.child('admins').child(auth.uid).exists()",
+            ".write": "auth != null && root.child('admins').child(auth.uid).exists()",
+            "android": {
+                "$username": {
+                    ".read": true,
+                    ".write": "root.child('admins').child(auth.uid).exists() || (!data.child('hwid').exists() && !data.child('web_hwid').exists()) || (data.child('hwid').exists() && newData.child('hwid').val() == data.child('hwid').val()) || (data.child('web_hwid').exists() && data.child('web_hwid').val() == auth.uid)"
+                }
+            },
+            "pc": {
+                "$username": {
+                    ".read": true,
+                    ".write": "root.child('admins').child(auth.uid).exists() || (!data.child('hwid').exists() && !data.child('web_hwid').exists()) || (data.child('hwid').exists() && newData.child('hwid').val() == data.child('hwid').val()) || (data.child('web_hwid').exists() && data.child('web_hwid').val() == auth.uid)"
+                }
+            },
+            "$username": {
+                ".read": true,
+                ".write": "root.child('admins').child(auth.uid).exists() || (!data.child('hwid').exists() && !data.child('web_hwid').exists()) || (data.child('hwid').exists() && newData.child('hwid').val() == data.child('hwid').val()) || (data.child('web_hwid').exists() && data.child('web_hwid').val() == auth.uid)"
+            }
+        },
+        "tutorials": {
+            ".read": "true",
+            ".write": "auth != null && root.child('admins').child(auth.uid).exists()"
+        },
+        "downloads": {
+            ".read": "true",
+            ".write": "auth != null && root.child('admins').child(auth.uid).exists()"
+        },
+        "repo": {
+            ".read": "true",
+            ".write": "auth != null && root.child('admins').child(auth.uid).exists()"
+        },
+        "modules": {
+            ".read": "true",
+            ".write": "auth != null && root.child('admins').child(auth.uid).exists()"
+        },
+        "apps": {
+            ".read": "true",
+            ".write": "auth != null && root.child('admins').child(auth.uid).exists()"
+        },
+        "testimonials": {
+            ".read": "true",
+            ".write": "auth != null"
+        },
+        "orders": {
+            ".read": "auth != null && root.child('admins').child(auth.uid).exists()",
+            "$orderId": {
+                ".read": "auth != null",
+                ".write": "auth != null && (!data.exists() || root.child('admins').child(auth.uid).exists())"
+            }
+        },
+        "payments": {
+            ".read": "true",
+            ".write": "auth != null && root.child('admins').child(auth.uid).exists()"
+        },
+        "customers": {
+            "$username": {
+                ".read": "auth != null",
+                ".write": "auth != null && root.child('admins').child(auth.uid).exists()"
+            }
+        },
+        "history": {
+            "$username": {
+                ".read": "auth != null",
+                ".write": "auth != null && root.child('admins').child(auth.uid).exists()"
+            }
+        }
+    }
+}

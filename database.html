@@ -1,0 +1,1388 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>KSX ADMIN | License Manager</title>
+    <link rel="stylesheet" href="base.css?v=2.0">
+    <link rel="stylesheet" href="admin.css?v=2.0">
+    <link href="https://cdn.jsdelivr.net/npm/remixicon@3.5.0/fonts/remixicon.css" rel="stylesheet">
+    <link
+        href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Rajdhani:wght@500;600;700&family=Inter:wght@300;400;500;600&family=Outfit:wght@400;700;900&family=Space+Grotesk:wght@300;500;700&display=swap"
+        rel="stylesheet">
+    <!-- Firebase SDK -->
+    <script src="https://www.gstatic.com/firebasejs/10.11.0/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.11.0/firebase-database-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.11.0/firebase-auth-compat.js"></script>
+    <!-- Data & Firebase Init -->
+    <script src="data.js"></script>
+    <script>
+        // ── KSX Optimizer PC Firebase (Secondary Project) ──
+        const KSX_PC_API_KEY = 'AIzaSyDKrNbY0MArsMKdvq-Nqvi7bFS5k12MPao';
+        const KSX_PC_DB_URL = 'https://ksx-optimizer-pc-default-rtdb.firebaseio.com/';
+
+        // Initialize secondary app (won't affect current admin auth)
+        let pcSecondaryApp, pcDb;
+        try {
+            pcSecondaryApp = firebase.app('ksx-pc-app');
+        } catch (e) {
+            pcSecondaryApp = firebase.initializeApp({
+                apiKey: KSX_PC_API_KEY,
+                databaseURL: KSX_PC_DB_URL,
+                projectId: 'ksx-optimizer-pc',
+                authDomain: 'ksx-optimizer-pc.firebaseapp.com'
+            }, 'ksx-pc-app');
+        }
+        pcDb = pcSecondaryApp.database();
+
+        // ── Create PC License: Auth REST API + RTDB ──
+        window.createPCLicense = async function (username, password, expiredDate) {
+            const email = `${username}@ksx.app`;
+
+            // Step 1: Buat user di Firebase Auth KSX Optimizer PC via REST API
+            let authData;
+            try {
+                const authRes = await fetch(
+                    `https://identitytoolkit.googleapis.com/v1/accounts:signUp?key=${KSX_PC_API_KEY}`,
+                    {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ email, password, returnSecureToken: false })
+                    }
+                );
+                authData = await authRes.json();
+            } catch (e) {
+                throw new Error("❌ Koneksi Auth gagal. Periksa koneksi internet atau API Key KSX PC.");
+            }
+
+            if (authData.error) {
+                const code = authData.error.message;
+                if (code === 'EMAIL_EXISTS') throw new Error(`❌ User "${username}" sudah ada di Firebase Auth KSX Optimizer PC!`);
+                throw new Error(`❌ Gagal buat Auth user: ${code}`);
+            }
+
+            // Step 2: Tulis node RTDB di KSX Optimizer PC dengan Timeout
+            try {
+                const writePromise = pcDb.ref(`users/${username}`).set({
+                    key: password,
+                    category: 'pc',
+                    email: email,
+                    expired: expiredDate,
+                    lastPayment: new Date().toISOString(),
+                    created_at: new Date().toISOString()
+                });
+
+                const timeoutPromise = new Promise((_, reject) => setTimeout(() => reject(new Error("RTDB_TIMEOUT")), 5000));
+
+                await Promise.race([writePromise, timeoutPromise]);
+            } catch (e) {
+                if (e.message === "RTDB_TIMEOUT") {
+                    throw new Error("❌ Timeout Database: RTDB KSX Optimizer PC tidak merespon!\n\nPastikan di Firebase Console -> KSX Optimizer PC:\n1. Realtime Database sudah dibuat\n2. Rules RTDB diatur ke true untuk write, atau\n3. Database URL yang dipakai sudah benar.");
+                }
+                throw e; // throw error lain jika ada
+            }
+
+            return true;
+        };
+    </script>
+    <!-- Terminal Grid Background -->
+    <style>
+        /* Toast Sync Notification */
+        #ksx-toast {
+            position: fixed;
+            top: 2rem;
+            right: 2rem;
+            max-width: 320px;
+            background: rgba(4, 4, 6, 0.95);
+            border: 1px solid var(--primary-red);
+            color: #fff;
+            padding: 1rem 1.4rem;
+            border-radius: 12px;
+            font-family: 'Orbitron', sans-serif;
+            font-size: 0.75rem;
+            letter-spacing: 1px;
+            z-index: 10000;
+            display: none;
+            animation: toast-in 0.4s cubic-bezier(0.165, 0.84, 0.44, 1) forwards;
+            box-shadow: 0 20px 50px rgba(0, 0, 0, 0.6);
+            backdrop-filter: blur(10px);
+        }
+
+        @keyframes toast-in {
+            from {
+                transform: translateX(120%);
+                opacity: 0;
+            }
+
+            to {
+                transform: translateX(0);
+                opacity: 1;
+            }
+        }
+
+        /* Responsive Table Overrides */
+        .user-table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 1rem;
+        }
+
+        .user-table th {
+            text-align: left;
+            padding: 1.5rem 1rem;
+            font-family: 'Space Grotesk', sans-serif;
+            font-size: 0.7rem;
+            color: rgba(255, 255, 255, 0.2);
+            text-transform: uppercase;
+            letter-spacing: 2px;
+            border-bottom: 1px solid var(--glass-border);
+        }
+
+        .user-table td {
+            padding: 1.2rem 1rem;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.03);
+            font-size: 0.9rem;
+        }
+
+        .status-badge {
+            padding: 0.4rem 1rem;
+            border-radius: 20px;
+            font-size: 0.65rem;
+            font-family: 'Orbitron', sans-serif;
+            font-weight: 700;
+        }
+
+        .status-active {
+            background: rgba(0, 255, 157, 0.1);
+            color: var(--accent-green);
+            border: 1px solid rgba(0, 255, 157, 0.2);
+        }
+
+        .status-expired {
+            background: rgba(255, 37, 37, 0.1);
+            color: var(--primary-red);
+            border: 1px solid rgba(255, 37, 37, 0.2);
+        }
+
+        .icon-btn {
+            background: rgba(255, 255, 255, 0.03);
+            border: 1px solid rgba(255, 255, 255, 0.08);
+            color: #fff;
+            width: 38px;
+            height: 38px;
+            border-radius: 10px;
+            cursor: pointer;
+            transition: all 0.3s;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .icon-btn:hover {
+            background: rgba(255, 255, 255, 0.08);
+            border-color: #fff;
+            transform: scale(1.1);
+        }
+
+        /* User Table Premium Styling */
+        .user-table {
+            width: 100%;
+            border-collapse: separate;
+            border-spacing: 0 0.8rem;
+            margin-top: 1rem;
+        }
+
+        .user-table th {
+            padding: 0.5rem 1.5rem;
+            text-align: left;
+            font-family: 'Orbitron';
+            text-transform: uppercase;
+            font-size: 0.7rem;
+            letter-spacing: 2px;
+            color: rgba(255, 255, 255, 0.3);
+        }
+
+        .user-table tr.user-row {
+            background: rgba(20, 20, 25, 0.4);
+            transition: all 0.3s ease;
+        }
+
+        .user-table tr.user-row:hover {
+            background: rgba(255, 255, 255, 0.05);
+            transform: scale(1.005);
+            box-shadow: 0 5px 15px rgba(0, 0, 0, 0.2);
+        }
+
+        .user-table td {
+            padding: 1.2rem 1.5rem;
+            border-top: 1px solid rgba(255, 255, 255, 0.05);
+            border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+            color: rgba(255, 255, 255, 0.8);
+        }
+
+        .user-table td:first-child {
+            border-left: 1px solid rgba(255, 255, 255, 0.05);
+            border-radius: 12px 0 0 12px;
+        }
+
+        .user-table td:last-child {
+            border-right: 1px solid rgba(255, 255, 255, 0.05);
+            border-radius: 0 12px 12px 0;
+        }
+
+        /* Status Badges with Glow */
+        .status-badge {
+            font-family: 'Orbitron', sans-serif;
+            font-size: 0.65rem;
+            letter-spacing: 1px;
+            padding: 4px 12px;
+            border-radius: 20px;
+            font-weight: 700;
+            text-transform: uppercase;
+            display: inline-block;
+        }
+
+        .status-active {
+            background: rgba(0, 255, 0, 0.1);
+            color: #00ff00;
+            border: 1px solid rgba(0, 255, 0, 0.3);
+            box-shadow: 0 0 10px rgba(0, 255, 0, 0.1);
+        }
+
+        .status-expired {
+            background: rgba(255, 17, 17, 0.1);
+            color: #ff1111;
+            border: 1px solid rgba(255, 17, 17, 0.3);
+            box-shadow: 0 0 10px rgba(255, 17, 17, 0.1);
+        }
+
+        .device-badge {
+            font-family: 'Rajdhani', sans-serif;
+            font-size: 0.65rem;
+            padding: 2px 8px;
+            border-radius: 4px;
+            background: rgba(255, 255, 255, 0.05);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            color: rgba(255, 255, 255, 0.5);
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+            margin-right: 4px;
+            margin-bottom: 2px;
+        }
+
+        .device-locked {
+            color: #ffcc00;
+            border-color: rgba(255, 204, 0, 0.3);
+            background: rgba(255, 204, 0, 0.05);
+        }
+
+        /* Premium Form Styling */
+        .glass-form {
+            background: rgba(255, 255, 255, 0.02);
+            border: 1px solid rgba(255, 255, 255, 0.05);
+            padding: 2rem;
+            border-radius: 20px;
+            margin-bottom: 3rem;
+        }
+
+        .premium-input {
+            background: rgba(0, 0, 0, 0.2) !important;
+            border: 1px solid rgba(255, 255, 255, 0.1) !important;
+            color: #fff !important;
+            border-radius: 10px !important;
+            padding: 0.8rem 1.2rem !important;
+            font-family: 'Rajdhani', sans-serif !important;
+            font-size: 1rem !important;
+            transition: all 0.3s !important;
+            width: 100%;
+        }
+
+        .premium-input:focus {
+            border-color: var(--primary-color) !important;
+            box-shadow: 0 0 15px rgba(255, 17, 17, 0.2) !important;
+            outline: none;
+        }
+
+        .form-label {
+            font-family: 'Orbitron', sans-serif;
+            font-size: 0.7rem;
+            color: rgba(255, 255, 255, 0.4);
+            letter-spacing: 1.5px;
+            margin-bottom: 0.5rem;
+            display: block;
+        }
+
+        .btn-premium {
+            background: linear-gradient(135deg, var(--primary-color), #a00);
+            border: none;
+            color: white;
+            padding: 0.8rem 2rem;
+            border-radius: 10px;
+            font-family: 'Orbitron', sans-serif;
+            font-size: 0.8rem;
+            font-weight: 700;
+            letter-spacing: 1px;
+            cursor: pointer;
+            transition: all 0.3s;
+            box-shadow: 0 5px 15px rgba(255, 17, 17, 0.3);
+        }
+
+        .btn-premium:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 8px 25px rgba(255, 17, 17, 0.5);
+            filter: brightness(1.1);
+        }
+
+        .btn-premium:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+            transform: none !important;
+        }
+
+        .icon-btn-premium {
+            background: rgba(255, 255, 255, 0.05);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            color: rgba(255, 255, 255, 0.6);
+            padding: 0.5rem;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        .icon-btn-premium:hover {
+            background: rgba(255, 255, 255, 0.1);
+            color: #fff;
+            border-color: rgba(255, 255, 255, 0.3);
+        }
+
+        .icon-btn-premium.delete:hover {
+            color: #ff1111;
+            border-color: #ff1111;
+            background: rgba(255, 17, 17, 0.1);
+        }
+
+        /* Finance Stats Panel - REGEDIT PREMUIM VIBE */
+        .finance-stats {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 2rem;
+            margin-bottom: 2.5rem;
+            animation: toast-in 0.8s cubic-bezier(0.2, 0.8, 0.2, 1);
+        }
+
+        .stat-card {
+            background: linear-gradient(135deg, rgba(255, 255, 255, 0.05), rgba(255, 255, 255, 0.01));
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            padding: 1.8rem;
+            border-radius: 24px;
+            display: flex;
+            align-items: center;
+            gap: 1.8rem;
+            transition: all 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+            position: relative;
+            overflow: hidden;
+            box-shadow: 0 15px 35px rgba(0, 0, 0, 0.2);
+        }
+
+        .stat-card::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(45deg, transparent, rgba(255, 255, 255, 0.05), transparent);
+            transform: translateX(-100%);
+            transition: transform 0.6s;
+        }
+
+        .stat-card:hover {
+            transform: translateY(-8px) scale(1.02);
+            border-color: rgba(255, 255, 255, 0.3);
+            box-shadow: 0 20px 45px rgba(0, 0, 0, 0.4);
+        }
+
+        .stat-card:hover::before {
+            transform: translateX(100%);
+        }
+
+        .stat-icon {
+            width: 65px;
+            height: 65px;
+            border-radius: 20px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 2.2rem;
+            box-shadow: 0 10px 20px rgba(0, 0, 0, 0.2);
+            transition: transform 0.3s;
+        }
+
+        .stat-card:hover .stat-icon {
+            transform: rotate(-10deg) scale(1.1);
+        }
+
+        .stat-info {
+            flex: 1;
+        }
+
+        .stat-info h4 {
+            font-family: 'Rajdhani', sans-serif;
+            font-size: 0.85rem;
+            font-weight: 700;
+            color: rgba(255, 255, 255, 0.5);
+            letter-spacing: 2px;
+            margin-bottom: 0.4rem;
+            text-transform: uppercase;
+        }
+
+        .stat-value {
+            font-family: 'Space Grotesk', sans-serif;
+            font-size: 2.2rem;
+            font-weight: 700;
+            color: #fff;
+            letter-spacing: -1px;
+            text-shadow: 0 5px 15px rgba(0, 0, 0, 0.3);
+            line-height: 1;
+        }
+
+        .stat-sub {
+            font-family: 'Rajdhani', sans-serif;
+            font-size: 0.8rem;
+            font-weight: 600;
+            color: rgba(255, 255, 255, 0.35);
+            margin-top: 0.6rem;
+            letter-spacing: 1px;
+            text-transform: uppercase;
+        }
+
+        /* Glowing Variations */
+        .stat-card.gold {
+            border-left: 5px solid #ffcc00;
+        }
+
+        .stat-card.gold .stat-icon {
+            color: #ffcc00;
+            background: rgba(255, 204, 0, 0.1);
+            border: 1px solid rgba(255, 204, 0, 0.2);
+        }
+
+        .stat-card.gold:hover {
+            box-shadow: 0 20px 45px rgba(255, 204, 0, 0.1);
+            border-color: rgba(255, 204, 0, 0.4);
+        }
+
+        .stat-card.gold .stat-value {
+            color: #ffd700;
+            filter: drop-shadow(0 0 10px rgba(255, 215, 0, 0.3));
+        }
+
+        .stat-card.green {
+            border-left: 5px solid #00ff88;
+        }
+
+        .stat-card.green .stat-icon {
+            color: #00ff88;
+            background: rgba(0, 255, 136, 0.1);
+            border: 1px solid rgba(0, 255, 136, 0.2);
+        }
+
+        .stat-card.green:hover {
+            box-shadow: 0 20px 45px rgba(0, 255, 136, 0.1);
+            border-color: rgba(0, 255, 136, 0.4);
+        }
+
+        .stat-card.green .stat-value {
+            color: #00ff88;
+            filter: drop-shadow(0 0 10px rgba(0, 255, 136, 0.3));
+        }
+    </style>
+</head>
+
+<body class="admin-body">
+    <div id="site-bg"></div>
+    <div id="ksx-toast"></div>
+    <script>
+        firebase.auth().onAuthStateChanged(async (user) => {
+            if (user) {
+                const isAdmin = await verifyAdminSession();
+                if (!isAdmin) { window.location.href = "index.html"; return; }
+            } else {
+                window.location.href = "index.html"; return;
+            }
+        });
+
+        // Sidebar Collapse Logic
+        function toggleSidebar() {
+            const layout = document.querySelector('.stats-layout');
+            layout.classList.toggle('sidebar-collapsed');
+            const isCollapsed = layout.classList.contains('sidebar-collapsed');
+            localStorage.setItem('admin_sidebar_collapsed', isCollapsed);
+        }
+
+        // Apply initial state
+        document.addEventListener('DOMContentLoaded', () => {
+            const isCollapsed = localStorage.getItem('admin_sidebar_collapsed') === 'true';
+            if (isCollapsed && window.innerWidth > 1100) {
+                document.querySelector('.stats-layout').classList.add('sidebar-collapsed');
+            }
+        });
+
+        function toggleMobileNav() {
+            const sidebar = document.querySelector('.stats-sidebar');
+            sidebar.classList.toggle('active');
+            const menuIcon = document.getElementById('menu-icon');
+            if (sidebar.classList.contains('active')) {
+                menuIcon.classList.remove('ri-menu-4-fill');
+                menuIcon.classList.add('ri-close-line');
+            } else {
+                menuIcon.classList.remove('ri-close-line');
+                menuIcon.classList.add('ri-menu-4-fill');
+            }
+        }
+
+        function logout() {
+            firebase.auth().signOut().then(() => {
+                window.location.href = "index.html";
+            });
+        }
+
+        let resetCountdown = null;
+        function startResetCountdown() {
+            const overlay = document.getElementById('ksx-modal-overlay');
+            const desc = document.getElementById('ksx-modal-desc');
+            const confirmBtn = overlay.querySelector('.btn-modal-confirm');
+            const cancelBtn = overlay.querySelector('.btn-modal-cancel');
+            const pinContainer = document.getElementById('modal-pin-section');
+            const pinInput = document.getElementById('reset-pin-input');
+
+            desc.innerHTML = "ANDA YAKIN INGIN MERISET STATISTIK USER & DANA?";
+            cancelBtn.innerText = "TIDAK";
+            confirmBtn.innerText = "RESET (8s)";
+            confirmBtn.disabled = true;
+            confirmBtn.style.opacity = "0.5";
+            confirmBtn.style.cursor = "not-allowed";
+            confirmBtn.style.background = "var(--primary-red)";
+
+            // Hide PIN section initially
+            if (pinContainer) pinContainer.style.display = 'none';
+            if (pinInput) pinInput.value = '';
+
+            overlay.style.display = 'flex';
+
+            if (resetCountdown) clearInterval(resetCountdown);
+
+            let timeLeft = 8;
+            resetCountdown = setInterval(() => {
+                timeLeft--;
+                if (timeLeft > 0) {
+                    confirmBtn.innerText = `RESET (${timeLeft}s)`;
+                } else {
+                    clearInterval(resetCountdown);
+                    confirmBtn.innerText = "RESET STATS";
+                    confirmBtn.disabled = false;
+                    confirmBtn.style.opacity = "1";
+                    confirmBtn.style.cursor = "pointer";
+
+                    // Show PIN input after countdown
+                    if (pinContainer) pinContainer.style.display = 'block';
+                    if (pinInput) pinInput.focus();
+
+                    confirmBtn.onclick = async () => {
+                        const user = firebase.auth().currentUser;
+                        if (!user) {
+                            alert("AKSES DITOLAK: Sesi berakhir, silakan login kembali.");
+                            window.location.href = "index.html";
+                            return;
+                        }
+
+                        const password = pinInput.value;
+                        if (!password) {
+                            alert("Masukkan password admin!");
+                            return;
+                        }
+
+                        try {
+                            confirmBtn.disabled = true;
+                            confirmBtn.innerText = "VERIFYING...";
+
+                            // Re-authenticate user
+                            const credential = firebase.auth.EmailAuthProvider.credential(user.email, password);
+                            await user.reauthenticateWithCredential(credential);
+
+                            // Proceed with reset
+                            await performPermanentReset();
+                            handleModal(false);
+                        } catch (err) {
+                            alert("PASSWORD SALAH atau GAGAL VERIFIKASI!");
+                            console.error(err);
+                            pinInput.value = '';
+                            pinInput.focus();
+                        } finally {
+                            confirmBtn.disabled = false;
+                            confirmBtn.innerText = "RESET STATS";
+                        }
+                    };
+                }
+            }, 1000);
+
+            cancelBtn.onclick = () => {
+                clearInterval(resetCountdown);
+                handleModal(false);
+            };
+        }
+
+        async function performPermanentReset() {
+            await KSXData.setVisualReset();
+            location.reload();
+        }
+
+        // Update Reset Status Indicator
+        document.addEventListener('DOMContentLoaded', () => {
+            if (window.VISUAL_RESET_DATE) {
+                const statusBadge = document.getElementById('reset-status');
+                if (statusBadge) {
+                    statusBadge.innerText = "SYSTEM STATUS: RESET MODE";
+                    statusBadge.style.color = "var(--primary-red)";
+                    statusBadge.style.textShadow = "0 0 10px rgba(255,31,31,0.5)";
+                }
+            }
+        });
+    </script>
+
+    <div class="stats-layout">
+        <aside class="stats-sidebar">
+            <button class="collapse-btn" id="sidebar-toggle-btn" onclick="toggleSidebar()">
+                <i class="ri-arrow-left-s-line"></i>
+            </button>
+            <div class="sidebar-logo" style="gap: 1.5rem;">
+                <img src="logo.png" alt="KSX"
+                    style="height: 48px; width: auto; filter: drop-shadow(0 0 10px rgba(255,31,31,0.3));">
+                <div style="display: flex; flex-direction: column;">
+                    <span
+                        style="font-family:'Orbitron',sans-serif;font-size:1rem;font-weight:900;color:#fff;line-height:1;letter-spacing:0px;">KSX
+                        <span style="color:#ff2525;">ADMIN</span></span>
+                    <span
+                        style="font-size: 0.7rem; font-family: 'Rajdhani'; color: #ff2525; font-weight: 800; letter-spacing: 2px;">KSX
+                        CONTROL
+                        V1.0</span>
+                </div>
+            </div>
+
+            <nav class="sidebar-nav">
+                <a href="stats.html" class="sidebar-link"><i class="ri-dashboard-fill"></i> <span>DASHBOARD</span></a>
+                <a href="orders.html" class="sidebar-link"><i class="ri-shopping-cart-2-fill"></i> <span>ORDER
+                        MANAGER</span></a>
+                <a href="database.html" class="sidebar-link active"><i class="ri-key-2-fill"></i>
+                    <span>LICENSE MANAGER</span></a>
+
+                <div class="sidebar-section-label">ANDROID KSX</div>
+                <a href="products.html?platform=android" class="sidebar-link">
+                    <i class="ri-android-line"></i> <span>PRODUCTS</span>
+                </a>
+                <a href="downloads.html?platform=android" class="sidebar-link">
+                    <i class="ri-add-box-line"></i> <span>ADD ITEM</span>
+                </a>
+
+                <div class="sidebar-section-label">COMPUTER KSX</div>
+                <a href="products.html?platform=pc" class="sidebar-link">
+                    <i class="ri-computer-line"></i> <span>PRODUCTS</span>
+                </a>
+                <a href="downloads.html?platform=pc" class="sidebar-link">
+                    <i class="ri-add-box-line"></i> <span>ADD ITEM</span>
+                </a>
+
+                <div class="sidebar-section-label">MANAGEMENT</div>
+                <a href="news.html" class="sidebar-link"><i class="ri-newspaper-line"></i> <span>NEWS</span></a>
+                <a href="testimonials.html" class="sidebar-link"><i class="ri-chat-smile-3-fill"></i>
+                    <span>TESTIMONIALS</span></a>
+                <a href="payment.html" class="sidebar-link"><i class="ri-secure-payment-fill"></i>
+                    <span>PAYMENTS</span></a>
+            </nav>
+
+            <div style="margin-top: auto;">
+                <a href="#" onclick="logout()" class="sidebar-link" style="color: var(--primary-red);"><i
+                        class="ri-logout-box-r-line"></i> <span>EXIT SYSTEM</span></a>
+            </div>
+        </aside>
+
+        <!-- Mobile Toggle Button -->
+        <button class="mobile-menu-toggle" onclick="toggleMobileNav()">
+            <i class="ri-menu-4-fill" id="menu-icon"></i>
+        </button>
+
+        <main class="stats-content">
+            <header class="dashboard-header"
+                style="display: flex; justify-content: space-between; align-items: flex-end; margin-bottom: 3.5rem;">
+                <div>
+                    <h1 class="dashboard-title"
+                        style="font-family:'Orbitron'; font-size: 2.8rem; letter-spacing: -1px; margin-bottom: 0.5rem;">
+                        LICENSE <span class="text-gradient">MANAGER</span>
+                    </h1>
+                    <div style="display: flex; align-items: center; gap: 1rem;">
+                        <span style="width: 40px; height: 1px; background: var(--primary-red);"></span>
+                        <p
+                            style="font-family:'Rajdhani'; color:rgba(255,255,255,0.4); font-weight: 600; font-size: 0.9rem; letter-spacing: 2px; text-transform: uppercase;">
+                            Penyediaan Akses Aman & Manajemen Terminal
+                        </p>
+                    </div>
+                </div>
+                <div style="display: flex; align-items: center; gap: 1.5rem;">
+                    <div style="text-align: right;">
+                        <span id="current-date"
+                            style="font-family:'Space Grotesk'; color:#fff; font-weight:700; font-size: 1.1rem; display: block; letter-spacing: 1px;">--
+                            --- ----</span>
+                        <div style="display: flex; align-items: center; gap: 0.5rem; justify-content: flex-end;">
+                            <span id="auth-status-badge"
+                                style="font-size: 0.65rem; color:var(--primary-red); font-family:'Orbitron'; font-weight: 900; letter-spacing: 2px; text-transform: uppercase; opacity: 0.8;">
+                                GERBANG: AMAN
+                            </span>
+                        </div>
+                    </div>
+                    <button id="reset-btn" onclick="startResetCountdown()" class="admin-btn btn-primary-pro"
+                        style="padding: 0.7rem 1.4rem; font-size: 0.7rem; display: flex; align-items: center; gap: 0.5rem;">
+                        <i class="ri-refresh-line"></i> RESET STATS
+                    </button>
+                </div>
+            </header>
+
+            <div id="db-menu-view">
+                <div
+                    style="display: grid; grid-template-columns: 1fr 1fr; gap: 2.5rem; max-width: 900px; margin: 0 auto 3rem;">
+                    <!-- KSX ANDROID CARD -->
+                    <div onclick="openCategory('android')"
+                        style="cursor: pointer; position: relative; background: linear-gradient(135deg, rgba(255,17,17,0.04), rgba(0,0,0,0) 60%); border: 1px solid rgba(255,17,17,0.15); border-radius: 32px; padding: 3.5rem 2.5rem; text-align: center; transition: all 0.4s cubic-bezier(0.165,0.84,0.44,1); overflow: hidden;"
+                        onmouseover="this.style.transform='translateY(-8px) scale(1.02)'; this.style.borderColor='rgba(255,17,17,0.4)'; this.style.boxShadow='0 30px 60px rgba(255,17,17,0.1)';"
+                        onmouseout="this.style.transform=''; this.style.borderColor='rgba(255,17,17,0.15)'; this.style.boxShadow='';">
+                        <div
+                            style="position:absolute; top:0; left:0; right:0; height:3px; background: linear-gradient(90deg, transparent, rgba(255,17,17,0.6), transparent);">
+                        </div>
+                        <div
+                            style="width: 90px; height: 90px; background: rgba(255,17,17,0.08); border: 1px solid rgba(255,17,17,0.2); border-radius: 28px; display: flex; align-items: center; justify-content: center; margin: 0 auto 2rem; font-size: 3rem; color: var(--primary-red); filter: drop-shadow(0 0 15px rgba(255,17,17,0.4));">
+                            <i class="ri-android-fill"></i>
+                        </div>
+                        <div
+                            style="font-family: 'Rajdhani'; font-size: 0.75rem; font-weight: 700; letter-spacing: 4px; color: rgba(255,17,17,0.5); text-transform: uppercase; margin-bottom: 0.5rem;">
+                            PLATFORM</div>
+                        <div
+                            style="font-family: 'Orbitron'; font-size: 2rem; font-weight: 900; color: #fff; letter-spacing: -1px; margin-bottom: 0.5rem;">
+                            KSX <span style="color:var(--primary-red);">ANDROID</span></div>
+                        <div
+                            style="font-family: 'Rajdhani'; font-size: 0.85rem; color: rgba(255,255,255,0.35); margin-bottom: 2rem;">
+                            Manajemen Lisensi Android</div>
+                        <div
+                            style="background: rgba(255,17,17,0.06); border: 1px solid rgba(255,17,17,0.12); border-radius: 20px; padding: 0.5rem 1.5rem; display: inline-flex; align-items: center; gap: 0.5rem; font-family:'Orbitron'; font-size:0.7rem; color: rgba(255,17,17,0.6);">
+                            <i class="ri-group-line"></i>
+                            <span id="total-android-card">0</span> USERS / <span id="total-android-units">0</span> UNITS
+                        </div>
+                    </div>
+
+                    <!-- KSX PC CARD -->
+                    <div onclick="openCategory('pc')"
+                        style="cursor: pointer; position: relative; background: linear-gradient(135deg, rgba(255,204,0,0.04), rgba(0,0,0,0) 60%); border: 1px solid rgba(255,204,0,0.15); border-radius: 32px; padding: 3.5rem 2.5rem; text-align: center; transition: all 0.4s cubic-bezier(0.165,0.84,0.44,1); overflow: hidden;"
+                        onmouseover="this.style.transform='translateY(-8px) scale(1.02)'; this.style.borderColor='rgba(255,204,0,0.4)'; this.style.boxShadow='0 30px 60px rgba(255,204,0,0.1)';"
+                        onmouseout="this.style.transform=''; this.style.borderColor='rgba(255,204,0,0.15)'; this.style.boxShadow='';">
+                        <div
+                            style="position:absolute; top:0; left:0; right:0; height:3px; background: linear-gradient(90deg, transparent, rgba(255,204,0,0.6), transparent);">
+                        </div>
+                        <div
+                            style="width: 90px; height: 90px; background: rgba(255,204,0,0.08); border: 1px solid rgba(255,204,0,0.2); border-radius: 28px; display: flex; align-items: center; justify-content: center; margin: 0 auto 2rem; font-size: 3rem; color: var(--accent-gold); filter: drop-shadow(0 0 15px rgba(255,204,0,0.4));">
+                            <i class="ri-computer-line"></i>
+                        </div>
+                        <div
+                            style="font-family: 'Rajdhani'; font-size: 0.75rem; font-weight: 700; letter-spacing: 4px; color: rgba(255,204,0,0.5); text-transform: uppercase; margin-bottom: 0.5rem;">
+                            PLATFORM</div>
+                        <div
+                            style="font-family: 'Orbitron'; font-size: 2rem; font-weight: 900; color: #fff; letter-spacing: -1px; margin-bottom: 0.5rem;">
+                            KSX <span style="color:var(--accent-gold);">PC</span></div>
+                        <div
+                            style="font-family: 'Rajdhani'; font-size: 0.85rem; color: rgba(255,255,255,0.35); margin-bottom: 2rem;">
+                            Manajemen Lisensi Windows</div>
+                        <div
+                            style="background: rgba(255,204,0,0.06); border: 1px solid rgba(255,204,0,0.12); border-radius: 20px; padding: 0.5rem 1.5rem; display: inline-flex; align-items: center; gap: 0.5rem; font-family:'Orbitron'; font-size:0.7rem; color: rgba(255,204,0,0.6);">
+                            <i class="ri-group-line"></i>
+                            <span id="total-pc-card">0</span> USERS / <span id="total-pc-units">0</span> UNITS
+                        </div>
+                    </div>
+                </div>
+
+                <!-- PENDING ORDERS CARD -->
+                <div onclick="window.location.href='orders.html'"
+                    style="cursor: pointer; position: relative; background: linear-gradient(135deg, rgba(255,174,0,0.04), rgba(0,0,0,0) 60%); border: 1px solid rgba(255,174,0,0.15); border-radius: 32px; padding: 2.5rem; text-align: center; transition: all 0.4s cubic-bezier(0.165,0.84,0.44,1); overflow: hidden; display: flex; align-items: center; justify-content: center; gap: 3rem;"
+                    onmouseover="this.style.transform='translateY(-5px)'; this.style.borderColor='rgba(255,174,0,0.4)'; this.style.boxShadow='0 20px 40px rgba(255,174,0,0.1)';"
+                    onmouseout="this.style.transform=''; this.style.borderColor='rgba(255,174,0,0.15)'; this.style.boxShadow='';">
+                    <div
+                        style="width: 70px; height: 70px; background: rgba(255,174,0,0.08); border: 1px solid rgba(255,174,0,0.2); border-radius: 20px; display: flex; align-items: center; justify-content: center; font-size: 2.2rem; color: #ffae00; filter: drop-shadow(0 0 10px rgba(255,174,0,0.3));">
+                        <i class="ri-user-follow-line"></i>
+                    </div>
+                    <div style="text-align: left;">
+                        <div
+                            style="font-family: 'Rajdhani'; font-size: 0.7rem; font-weight: 700; letter-spacing: 3px; color: rgba(255,174,0,0.5); text-transform: uppercase;">
+                            PESANAN PENDING (ANONYMOUS)</div>
+                        <div
+                            style="font-family: 'Orbitron'; font-size: 1.8rem; font-weight: 900; color: #fff; letter-spacing: -1px;">
+                            TOTAL: <span style="color:#ffae00;" id="total-pending-orders">0</span></div>
+                    </div>
+                    <div style="margin-left: auto;">
+                        <button class="admin-btn"
+                            style="background: rgba(255,174,0,0.1); color: #ffae00; border: 1px solid rgba(255,174,0,0.2); font-size: 0.65rem; padding: 0.5rem 1rem;">ORDER
+                            MANAGER <i class="ri-arrow-right-s-line"></i></button>
+                    </div>
+                </div>
+            </div>
+            <div style="text-align: center; margin-top: 2rem;">
+                <a href="stats.html" class="admin-btn" style="text-decoration: none; opacity: 0.5; font-size: 0.7rem;">
+                    <i class="ri-arrow-left-line"></i> MENUJU DASHBOARD ANALITIK UTAMA
+                </a>
+            </div>
+
+            <!-- USER LIST VIEW (CRUD) -->
+            <div id="db-crud-view" style="display:none; animation: toast-in 0.5s ease-out;">
+                <div style="display:flex; justify-content:space-between; align-items:flex-end; margin-bottom: 2rem;">
+                    <div>
+                        <button class="btn-return" onclick="backToMenu()"
+                            style="margin-top:0; padding: 0.5rem 1rem; font-size: 0.75rem; margin-bottom: 0.8rem; background: rgba(255,255,255,0.05);">
+                            ← BACK TO MENU
+                        </button>
+                        <h2 class="admin-title" id="crud-title"
+                            style="font-family:'Orbitron'; letter-spacing:3px; margin:0;">
+                            MANAGEMENT</h2>
+                    </div>
+                    <div id="badge-container"
+                        style="background:rgba(255,255,255,0.03); padding:0.6rem 1.2rem; border-radius:30px; border:1px solid rgba(255,255,255,0.1); font-size:0.8rem; font-family:'Orbitron'; color: var(--text-muted);">
+                        <i class="ri-group-line" style="margin-right:0.5rem;"></i><span id="user-count">0</span>
+                        USERS
+                    </div>
+                </div>
+
+                <!-- PC License Info Banner (hanya tampil di mode PC) -->
+                <div id="pc-license-banner"
+                    style="display:none; align-items:center; gap:1.2rem; background: linear-gradient(135deg, rgba(255,204,0,0.06), rgba(0,0,0,0)); border: 1px solid rgba(255,204,0,0.2); border-radius: 16px; padding: 1.2rem 1.8rem; margin-bottom: 1.5rem; animation: toast-in 0.4s ease-out;">
+                    <div style="font-size:1.8rem;">🔐</div>
+                    <div style="flex:1;">
+                        <div
+                            style="font-family:'Orbitron'; font-size:0.7rem; color:#ffd700; letter-spacing:2px; margin-bottom:0.3rem;">
+                            KSX OPTIMIZER PC — DUAL PROVISIONING</div>
+                        <div
+                            style="font-family:'Rajdhani'; font-size:0.85rem; color:rgba(255,255,255,0.6); line-height:1.5;">
+                            Saat kamu menekan <strong style="color:#fff;">SAVE USER</strong>, sistem akan otomatis:
+                            <span style="color:#ffd700;">① Buat akun di Firebase Auth</span> →
+                            <span style="color:#00ffcc;">② Tulis data ke RTDB KSX Optimizer PC</span> →
+                            <span style="color:#00ff88;">③ Simpan ke KSX Web</span>
+                        </div>
+                    </div>
+                    <div style="font-family:'Orbitron'; font-size:0.6rem; color:rgba(255,204,0,0.4); text-align:right;">
+                        FORMAT<br>EMAIL: username@ksx.app</div>
+                </div>
+
+                <div class="glass-form">
+                    <form id="user-form"
+                        style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 1.5rem; align-items: flex-end;">
+                        <input type="hidden" id="edit-id">
+                        <div class="form-group">
+                            <label class="form-label">Username</label>
+                            <div style="position:relative;">
+                                <input type="text" id="user-name" class="premium-input" placeholder="e.g. Kamiel01"
+                                    required style="padding-right:3.2rem;">
+                                <button type="button" onclick="generateUsername()" title="Generate username otomatis"
+                                    style="position:absolute; right:0.6rem; top:50%; transform:translateY(-50%); background:rgba(255,204,0,0.1); border:1px solid rgba(255,204,0,0.3); border-radius:6px; color:#ffd700; font-size:0.7rem; padding:0.3rem 0.5rem; cursor:pointer; font-family:'Orbitron'; z-index: 10;">⚡
+                                    GEN</button>
+                            </div>
+                        </div>
+                        <div class="form-group">
+                            <label class="form-label">Access Key / Password</label>
+                            <div style="position:relative;">
+                                <input type="text" id="user-key" class="premium-input" placeholder="e.g. KSX-ABCD-1234"
+                                    required style="padding-right:3rem;">
+                                <button type="button" onclick="generateKey()" title="Generate key otomatis"
+                                    style="position:absolute; right:0.6rem; top:50%; transform:translateY(-50%); background:rgba(255,204,0,0.1); border:1px solid rgba(255,204,0,0.3); border-radius:6px; color:#ffd700; font-size:0.7rem; padding:0.3rem 0.5rem; cursor:pointer; font-family:'Orbitron';">⚡
+                                    GEN</button>
+                            </div>
+                        </div>
+                        <div class="form-group">
+                            <label class="form-label">Expiry Date</label>
+                            <input type="date" id="user-expiry" class="premium-input" value="2035-12-31" required>
+                        </div>
+
+                        <div class="form-group"
+                            style="display: flex; align-items: center; gap: 0.5rem; height: 52px; background: rgba(255,255,255,0.03); padding: 0 1rem; border-radius: 12px; border: 1px solid rgba(255,255,255,0.05);">
+                            <input type="checkbox" id="user-is-member"
+                                style="accent-color: #00ff00; width: 18px; height: 18px;">
+                            <label for="user-is-member" class="form-label" style="margin: 0; cursor: pointer;">MEMBER
+                                USER</label>
+                        </div>
+                        <div class="form-group"
+                            style="display: flex; align-items: center; gap: 0.5rem; height: 52px; background: rgba(255,255,255,0.03); padding: 0 1rem; border-radius: 12px; border: 1px solid rgba(255,255,255,0.05);">
+                            <input type="checkbox" id="user-is-dev"
+                                style="accent-color: #ff00ff; width: 18px; height: 18px;">
+                            <label for="user-is-dev" class="form-label" style="margin: 0; cursor: pointer;">DEV
+                                USER</label>
+                        </div>
+                        <div class="form-group">
+                            <label class="form-label">Jumlah User</label>
+                            <input type="number" id="user-max" class="premium-input" placeholder="e.g. 1" value="1"
+                                min="1" required>
+                        </div>
+                        <button type="submit" class="btn-premium" id="save-user-btn"
+                            style="height: 52px; padding: 0 2rem;">SAVE USER</button>
+                    </form>
+                </div>
+
+                <div style="margin-bottom: 2rem; display: flex; align-items: center; gap: 1rem;">
+                    <div style="position: relative; flex: 1;">
+                        <i class="ri-search-2-line"
+                            style="position: absolute; left: 1.2rem; top: 50%; transform: translateY(-50%); color: rgba(255,255,255,0.3); font-size: 1.2rem;"></i>
+                        <input type="text" id="user-search" class="premium-input" placeholder="Search by username..."
+                            style="padding-left: 3.2rem;">
+                    </div>
+                </div>
+
+                <table class="user-table">
+                    <thead>
+                        <tr>
+                            <th>Username</th>
+                            <th>Key</th>
+                            <th>Created</th>
+                            <th>Status</th>
+                            <th>Device Sessions</th>
+                            <th>Units</th>
+                            <th>Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody id="user-list-body">
+                        <!-- Loaded dynamically -->
+                    </tbody>
+                </table>
+            </div>
+        </main>
+
+        <script>
+            const userForm = document.getElementById('user-form');
+            const listBody = document.getElementById('user-list-body');
+            let allUsers = null; // Local cache for filtering
+            let currentCategory = ''; // 'android' or 'pc'
+
+            async function updateDashboardTotals() {
+                const totals = await KSXData.getTotalUsers();
+
+                // Update menu card badges
+                const androidCard = document.getElementById('total-android-card');
+                const pcCard = document.getElementById('total-pc-card');
+                const androidUnits = document.getElementById('total-android-units');
+                const pcUnits = document.getElementById('total-pc-units');
+
+                if (androidCard) androidCard.innerText = totals.android;
+                if (pcCard) pcCard.innerText = totals.pc;
+                if (androidUnits) androidUnits.innerText = totals.androidUnits || 0;
+                if (pcUnits) pcUnits.innerText = totals.pcUnits || 0;
+
+                const pendingOrders = document.getElementById('total-pending-orders');
+                if (pendingOrders) pendingOrders.innerText = totals.pendingOrders || 0;
+            }
+
+            window.openCategory = (cat) => {
+                currentCategory = cat;
+                document.getElementById('db-menu-view').style.display = 'none';
+                document.getElementById('db-crud-view').style.display = 'block';
+                document.getElementById('crud-title').innerText = `LICENSE KSX ${cat.toUpperCase()}`;
+
+                // Adjust badge color
+                const badge = document.getElementById('badge-container');
+                if (cat === 'android') {
+                    badge.style.borderColor = '#00ff00';
+                    badge.style.color = '#00ff00';
+                } else {
+                    badge.style.borderColor = '#ffd700';
+                    badge.style.color = '#ffd700';
+                }
+
+                // Show/hide PC info banner
+                const pcBanner = document.getElementById('pc-license-banner');
+                if (pcBanner) pcBanner.style.display = cat === 'pc' ? 'flex' : 'none';
+
+                renderUsers(true);
+            };
+
+            window.backToMenu = () => {
+                document.getElementById('db-menu-view').style.display = 'block';
+                document.getElementById('db-crud-view').style.display = 'none';
+                updateDashboardTotals();
+            };
+
+            async function renderUsers(refresh = false) {
+                if (!currentCategory) return;
+                const searchTerm = document.getElementById('user-search').value.trim();
+
+                await window.syncVisualReset();
+
+                if (refresh || allUsers === null) {
+                    listBody.innerHTML = '<tr><td colspan="7" style="text-align:center; padding:3rem; opacity:0.3; font-family:Orbitron;">LOADING DATABASE...</td></tr>';
+                    try {
+                        allUsers = await KSXData.getUsers(currentCategory);
+                    } catch (e) {
+                        listBody.innerHTML = '<tr><td colspan="5" style="text-align:center; color:#ff1111;">ERROR LOADING USERS.</td></tr>';
+                        return;
+                    }
+                }
+
+                let filtered = allUsers.filter(u => u.username.toLowerCase().includes(searchTerm.toLowerCase()));
+
+                // Soft Reset Filter against hardcoded visual test limit
+                const effectiveCheckDate = window.VISUAL_RESET_DATE ? window.VISUAL_RESET_DATE : new Date('2026-03-21T00:00:00Z');
+                filtered = filtered.filter(u => u.lastPayment && new Date(u.lastPayment) >= effectiveCheckDate);
+
+                const paidMembersFiltered = filtered.filter(u => !u.isDev);
+                document.getElementById('user-count').innerText = paidMembersFiltered.length;
+
+                // Urutkan berdasarkan yang terbaru (created_at atau lastPayment descending)
+                filtered.sort((a, b) => {
+                    const dateA = new Date(a.created_at || a.lastPayment || 0).getTime();
+                    const dateB = new Date(b.created_at || b.lastPayment || 0).getTime();
+                    return dateB - dateA;
+                });
+
+                if (filtered.length === 0) {
+                    listBody.innerHTML = '<tr><td colspan="7" style="text-align:center; padding:3rem; opacity:0.3;">NO USERS FOUND.</td></tr>';
+                    return;
+                }
+
+                listBody.innerHTML = filtered.map(u => {
+                    const isExpired = u.expired && new Date(u.expired) < new Date().setHours(0, 0, 0, 0);
+                    const statusClass = isExpired ? 'status-expired' : 'status-active';
+                    const statusText = isExpired ? 'EXPIRED' : 'ACTIVE';
+                    return `
+                    <tr class="user-row">
+                        <td style="font-weight:700; color:#fff;">
+                            <div style="display:flex; align-items:center; gap:0.5rem;">
+                                ${u.username}
+                                ${!u.isDev ? '<span style="font-size:0.6rem; background:rgba(0,255,0,0.1); color:#00ff00; padding:2px 6px; border-radius:4px; border:1px solid rgba(0,255,0,0.2);">MEMBER</span>' : ''}
+                                ${u.isDev ? '<span style="font-size:0.6rem; background:rgba(255,0,255,0.1); color:#ff00ff; padding:2px 6px; border-radius:4px; border:1px solid rgba(255,255,255,0.2);">DEV</span>' : ''}
+                            </div>
+                        </td>
+                        <td style="font-family:'Orbitron'; font-size:0.8rem; opacity:0.7;"><code>${u.key}</code></td>
+                        <td style="font-size:0.85rem; opacity:0.7;">
+                            ${u.created_at ? new Date(u.created_at).toLocaleDateString('id-ID', { day: '2-digit', month: 'short', year: 'numeric' }) :
+                            (u.lastPayment ? new Date(u.lastPayment).toLocaleDateString('id-ID', { day: '2-digit', month: 'short', year: 'numeric' }) : 'None')}
+                        </td>
+                        <td><span class="status-badge ${statusClass}">${statusText}</span></td>
+                        <td>
+                            <div style="display:flex; flex-direction:column; gap:4px;">
+                                <span class="device-badge ${u.hwid ? 'device-locked' : ''}" title="APK HWID: ${u.hwid || 'None'}">
+                                    <i class="ri-android-line"></i> ${u.hwid ? 'MOBILE LOCKED' : 'NONE'}
+                                </span>
+                                <span class="device-badge ${u.web_hwid ? 'device-locked' : ''}" title="Web ID: ${u.web_hwid || 'None'}">
+                                    <i class="ri-global-line"></i> ${u.web_hwid ? (u.last_device || 'WEB LOCKED') : 'NONE'}
+                                </span>
+                                ${u.last_active ? `
+                                <span style="font-size:0.6rem; opacity:0.4; font-family:Rajdhani;">
+                                    LAST: ${new Date(u.last_active).toLocaleString('id-ID', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' })}
+                                </span>` : ''}
+                            </div>
+                        </td>
+                        <td style="font-size:0.85rem; font-weight:700; color:var(--accent-cyan);">${u.maxUsers || 1}</td>
+                        <td>
+                            <div style="display:flex; gap:0.8rem;">
+                                <button class="icon-btn" onclick="editUser('${u.username}', '${u.key}', '${u.expired || ''}', ${!!u.isMember}, ${!!u.isDev}, ${u.maxUsers || 1})" title="Edit">
+                                    <i class="ri-edit-line"></i>
+                                </button>
+                                <button class="icon-btn" onclick="resetUserHWID('${u.username}')" title="Reset HWID" style="color: #ffcc00;">
+                                    <i class="ri-restart-line"></i>
+                                </button>
+                                <button class="icon-btn" onclick="copyLicenseFormat('${u.username}', '${u.key}', '${currentCategory}')" title="Copy License" style="color: #00ffcc;">
+                                    <i class="ri-file-copy-line"></i>
+                                </button>
+                                <button class="icon-btn" onclick="deleteUser('${u.username}')" title="Delete">
+                                    <i class="ri-delete-bin-line"></i>
+                                </button>
+                            </div>
+                        </td>
+                    </tr>
+                `;
+                }).join('');
+            }
+
+            // Generate random license key
+            window.generateKey = function () {
+                const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+                const seg = (n) => Array.from({ length: n }, () => chars[Math.floor(Math.random() * chars.length)]).join('');
+                document.getElementById('user-key').value = `KSX-${seg(4)}-${seg(4)}-${seg(4)}`;
+            };
+
+            // Generate random username
+            window.generateUsername = function () {
+                const chars = 'abcdefghjkmnpqrstuvwxyz23456789';
+                const seg = (n) => Array.from({ length: n }, () => chars[Math.floor(Math.random() * chars.length)]).join('');
+                document.getElementById('user-name').value = `user_${seg(6)}`;
+            };
+
+            // Copy formatted license text
+            window.copyLicenseFormat = async function (username, key, category) {
+                let text = '';
+                if (category === 'android') {
+                    text = `Terima kasih atas pembeliannya🙏🏻 Untuk cara menginstal aplikasi KSX akan kami sediakan tutorial dan ditonton terlebih dahulu agar paham!
+
+Cara Penggunaan : 
+https://youtube.com/shorts/lvosw-KOzps?si=mQ3en3k4QPNdFmS3
+Download KSX : 
+https://www.mediafire.com/file/9wksr8e4sgwbzd1/KSX_V1_PRO_EDITION.apk/file
+Download Shizuku :
+https://play.google.com/store/apps/details?id=moe.shizuku.privileged.api
+
+> Jika Shizuku Tidak Ada Diplaystore Bisa Pakai Shizuku ini 
+> https://www.mediafire.com/file/u7vd5ox1fw6r6e8/SHIZUKU+V13.apk/file
+
+
+
+*INI DATA LICENSE UNTUK LOGIN KEDALAM APLIKASI KSX KAMU*
+USERNAME : ${username}
+PASSWORD : ${key}
+
+
+TERIMAKASIH TELAH ORDER,
+JANGAN LUPA FEEDBACK ATAU UPLOAD TIKTOK DAN TAG @kamiel DENGAN GAMEPLAY KSX
+VIDEO KAMU AKAN DIPOSTING ULANG OLEH KING KAMIEL !`;
+                } else {
+                    text = `INI DATA LICENSE UNTUK LOGIN KEDALAM APLIKASI KSX KAMU
+USERNAME : ${username}
+PASSWORD : ${key}
+
+TERIMAKASIH TELAH ORDER,
+JANGAN LUPA FEEDBACK ATAU UPLOAD TIKTOK DAN TAG @kamiel DENGAN GAMEPLAY KSX
+VIDEO KAMU AKAN DIPOSTING ULANG OLEH KING KAMIEL !`;
+                }
+
+                try {
+                    await navigator.clipboard.writeText(text);
+                    showToast("📋 FORMAT LICENSE DISALIN KE CLIPBOARD");
+                } catch (err) {
+                    // Fallback using textarea for older browsers/HTTP
+                    const textArea = document.createElement("textarea");
+                    textArea.value = text;
+                    document.body.appendChild(textArea);
+                    textArea.select();
+                    document.execCommand("copy");
+                    document.body.removeChild(textArea);
+                    showToast("📋 FORMAT LICENSE DISALIN KE CLIPBOARD");
+                }
+            };
+
+            userForm.onsubmit = async (e) => {
+                e.preventDefault();
+                const btn = document.getElementById('save-user-btn');
+                btn.disabled = true;
+
+                const username = document.getElementById('user-name').value.trim();
+                const key = document.getElementById('user-key').value.trim();
+                const expired = document.getElementById('user-expiry').value;
+
+                const userData = {
+                    username,
+                    key,
+                    expired,
+                    isMember: document.getElementById('user-is-member').checked,
+                    isDev: document.getElementById('user-is-dev').checked,
+                    maxUsers: document.getElementById('user-max').value || 1
+                };
+
+                try {
+                    // ── Khusus PC: dual provisioning ke KSX Optimizer PC project ──
+                    if (currentCategory === 'pc') {
+                        btn.innerHTML = '<i class="ri-shield-keyhole-line"></i> PROVISIONING AUTH...';
+                        await createPCLicense(username, key, expired);
+                        btn.innerHTML = '<i class="ri-database-line"></i> SAVING TO KSX WEB...';
+                    } else {
+                        btn.innerText = 'SAVING...';
+                    }
+
+                    await KSXData.saveUser(currentCategory, userData);
+                    userForm.reset();
+                    showToast(currentCategory === 'pc'
+                        ? '✅ PC LICENSE AKTIF — Auth + RTDB berhasil dibuat!'
+                        : '✅ USER BERHASIL DIBUATKAN');
+                    renderUsers(true);
+                    updateDashboardTotals();
+                } catch (err) {
+                    alert(err.message || 'Error: ' + err);
+                } finally {
+                    btn.disabled = false;
+                    btn.innerText = 'SAVE USER';
+                }
+            };
+
+            window.editUser = (username, key, expired, isMember = false, isDev = false, maxUsers = 1) => {
+                document.getElementById('user-name').value = username;
+                document.getElementById('user-key').value = key;
+                document.getElementById('user-expiry').value = expired;
+                document.getElementById('user-is-member').checked = isMember;
+                document.getElementById('user-is-dev').checked = isDev;
+                document.getElementById('user-max').value = maxUsers || 1;
+                window.scrollTo({ top: 0, behavior: 'smooth' });
+            };
+
+            // Enforce shared exclusivity for Dev/Member
+            const devCheck = document.getElementById('user-is-dev');
+            const memberCheck = document.getElementById('user-is-member');
+
+            devCheck.addEventListener('change', () => {
+                if (devCheck.checked) memberCheck.checked = false;
+            });
+            memberCheck.addEventListener('change', () => {
+                if (memberCheck.checked) devCheck.checked = false;
+            });
+
+            window.deleteUser = async (username) => {
+                const confirmed = await showConfirm(`Anda yakin ingin menghapus user "${username}"?`);
+                if (!confirmed) return;
+                try {
+                    await KSXData.deleteUser(currentCategory, username);
+                    showToast("🗑️ USER TELAH DIHAPUS");
+                    renderUsers(true);
+                    updateDashboardTotals();
+                } catch (err) {
+                    alert("Error: " + err.message);
+                }
+            };
+
+            window.resetUserHWID = async (username) => {
+                const confirmed = await showConfirm(`Reset HWID untuk "${username}"?\nIni memungkinkan user login di device baru.`);
+                if (!confirmed) return;
+                try {
+                    await KSXData.resetHWID(currentCategory, username);
+                    showToast("🔄 HWID BERHASIL DIRESET");
+                    renderUsers(true);
+                } catch (err) {
+                    alert("Error: " + err.message);
+                }
+            };
+
+
+
+            function showToast(msg) {
+                const t = document.getElementById('ksx-toast');
+                t.innerText = msg;
+                t.style.display = 'block';
+                setTimeout(() => {
+                    t.style.display = 'none';
+                }, 3000);
+            }
+
+            document.getElementById('user-search').oninput = () => renderUsers(false);
+
+            document.addEventListener('DOMContentLoaded', () => {
+                updateDashboardTotals();
+            });
+
+            /* ── Particles Effect ── */
+            const canvas = document.createElement('canvas');
+            canvas.id = 'particles-canvas';
+            document.getElementById('site-bg').appendChild(canvas);
+            const ctx = canvas.getContext('2d');
+            let particles = [];
+
+            function resize() {
+                canvas.width = window.innerWidth;
+                canvas.height = window.innerHeight;
+            }
+            window.onresize = resize;
+            resize();
+
+            class Particle {
+                constructor() {
+                    this.x = Math.random() * canvas.width;
+                    this.y = Math.random() * canvas.height;
+                    this.size = Math.random() * 2 + 0.5;
+                    this.sx = Math.random() * 0.4 - 0.2;
+                    this.sy = Math.random() * 0.4 - 0.2;
+                    this.opacity = Math.random() * 0.5 + 0.1;
+                }
+                update() {
+                    this.x += this.sx;
+                    this.y += this.sy;
+                    if (this.x < 0 || this.x > canvas.width) this.sx *= -1;
+                    if (this.y < 0 || this.y > canvas.height) this.sy *= -1;
+                }
+                draw() {
+                    ctx.fillStyle = `rgba(255, 17, 17, ${this.opacity})`;
+                    ctx.beginPath();
+                    ctx.arc(this.x, this.y, this.size, 0, Math.PI * 2);
+                    ctx.fill();
+                }
+            }
+
+            for (let i = 0; i < 60; i++) particles.push(new Particle());
+
+            function animate() {
+                ctx.clearRect(0, 0, canvas.width, canvas.height);
+                particles.forEach(p => { p.update(); p.draw(); });
+                requestAnimationFrame(animate);
+            }
+            animate();
+
+            /* ── Modal Logic ── */
+            let modalResolve = null;
+            function showConfirm(msg) {
+                const overlay = document.getElementById('ksx-modal-overlay');
+                const desc = document.getElementById('ksx-modal-desc');
+                const confirmBtn = overlay.querySelector('.btn-modal-confirm');
+                const cancelBtn = overlay.querySelector('.btn-modal-cancel');
+
+                // Reset to default
+                confirmBtn.disabled = false;
+                confirmBtn.style.opacity = "1";
+                confirmBtn.style.cursor = "pointer";
+                confirmBtn.style.background = ""; // Reset background
+                cancelBtn.innerText = 'BATAL';
+                confirmBtn.onclick = () => handleModal(true);
+                cancelBtn.onclick = () => handleModal(false);
+
+                const pinSection = document.getElementById('modal-pin-section');
+                if (pinSection) pinSection.style.display = 'none';
+
+                if (msg.includes('RESET')) {
+                    confirmBtn.innerText = 'YA, RESET';
+                } else {
+                    confirmBtn.innerText = 'YA, HAPUS';
+                }
+
+                desc.innerText = msg;
+                overlay.style.display = 'flex';
+
+                return new Promise((resolve) => {
+                    modalResolve = resolve;
+                });
+            }
+
+            function handleModal(confirmed) {
+                document.getElementById('ksx-modal-overlay').style.display = 'none';
+                if (modalResolve) modalResolve(confirmed);
+            }
+        </script>
+
+        <!-- Modal HTML -->
+        <div id="ksx-modal-overlay">
+            <div class="ksx-modal">
+                <div class="modal-icon"><i class="ri-error-warning-line"></i></div>
+                <div class="modal-title">KONFIRMASI</div>
+                <div id="ksx-modal-desc" class="modal-desc">ANDA YAKIN INGIN MENGHAPUS?</div>
+
+                <!-- PASSWORD SECTION (Hidden until countdown ends) -->
+                <div id="modal-pin-section" class="modal-pin-container">
+                    <label class="pin-label">KONFIRMASI PASSWORD ADMIN</label>
+                    <input type="password" id="reset-pin-input" class="pin-input" placeholder="Masukkan Password Akun">
+                </div>
+
+                <div class="modal-actions">
+                    <button class="btn-modal btn-modal-cancel" onclick="handleModal(false)">TIDAK</button>
+                    <button class="btn-modal btn-modal-confirm" onclick="handleModal(true)">YA, HAPUS</button>
+                </div>
+            </div>
+        </div>
+    </div>
+    </div>
+    </main>
+    </div>
+</body>
+
+</html>

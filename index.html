@@ -1,0 +1,632 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>KSX ADMIN | Dashboard</title>
+    <link rel="stylesheet" href="base.css?v=2.0">
+    <link rel="stylesheet" href="admin.css?v=2.0">
+    <link href="https://cdn.jsdelivr.net/npm/remixicon@3.5.0/fonts/remixicon.css" rel="stylesheet">
+    <link
+        href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Rajdhani:wght@500;600;700&family=Inter:wght@300;400;500;600&display=swap"
+        rel="stylesheet">
+
+    <!-- Firebase SDK -->
+    <script src="https://www.gstatic.com/firebasejs/10.11.0/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.11.0/firebase-auth-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.11.0/firebase-database-compat.js"></script>
+    <!-- Data & Firebase Init -->
+    <script src="data.js"></script>
+
+    <style>
+        /* Premium Login Overhaul */
+        .login-overlay {
+            position: fixed;
+            inset: 0;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            background: #050505;
+            z-index: 1000;
+            overflow: hidden;
+            transition: opacity 0.8s ease;
+        }
+
+        .cyber-blobs {
+            position: absolute;
+            inset: 0;
+            z-index: -1;
+            filter: blur(80px);
+            opacity: 0.4;
+        }
+
+        .blob {
+            position: absolute;
+            border-radius: 50%;
+            animation: blob-move 20s infinite alternate;
+        }
+
+        .b-1 {
+            width: 400px;
+            height: 400px;
+            background: radial-gradient(circle, var(--primary-red), transparent 70%);
+            top: -100px;
+            left: -100px;
+        }
+
+        .b-2 {
+            width: 500px;
+            height: 500px;
+            background: radial-gradient(circle, var(--accent-gold), transparent 70%);
+            bottom: -150px;
+            right: -150px;
+            animation-delay: -5s;
+        }
+
+        @keyframes blob-move {
+            0% {
+                transform: translate(0, 0) scale(1.0);
+            }
+
+            100% {
+                transform: translate(100px, 50px) scale(1.2);
+            }
+        }
+
+        .login-box {
+            width: 100%;
+            max-width: 450px;
+            padding: 3.5rem;
+            background: rgba(10, 10, 12, 0.6);
+            backdrop-filter: blur(40px);
+            -webkit-backdrop-filter: blur(40px);
+            border: 1px solid rgba(255, 255, 255, 0.08);
+            border-radius: 40px;
+            box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.5);
+            position: relative;
+            z-index: 2;
+        }
+
+        .login-box::before {
+            content: '';
+            position: absolute;
+            inset: -1px;
+            border-radius: 40px;
+            padding: 1px;
+            background: linear-gradient(135deg, rgba(255, 31, 31, 0.3), transparent, rgba(255, 204, 0, 0.2));
+            -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+            mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+            -webkit-mask-composite: xor;
+            mask-composite: exclude;
+            pointer-events: none;
+        }
+
+        .login-header {
+            text-align: center;
+            margin-bottom: 2.5rem;
+        }
+
+        .logo-wrapper {
+            width: 80px;
+            height: 80px;
+            background: rgba(255, 255, 255, 0.03);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            border-radius: 24px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            margin: 0 auto 1.5rem;
+            box-shadow: 0 0 20px rgba(0, 0, 0, 0.3);
+        }
+
+        .logo-wrapper img {
+            height: 45px;
+            filter: drop-shadow(0 0 10px rgba(255, 31, 31, 0.4));
+        }
+
+        .login-title {
+            font-family: 'Orbitron';
+            font-size: 1.8rem;
+            font-weight: 900;
+            color: #fff;
+            letter-spacing: 3px;
+            margin-bottom: 0.5rem;
+        }
+
+        .login-subtitle {
+            font-family: 'Rajdhani';
+            font-size: 0.75rem;
+            font-weight: 700;
+            color: rgba(255, 255, 255, 0.4);
+            letter-spacing: 4px;
+        }
+
+        .input-wrapper {
+            position: relative;
+            margin-top: 0.5rem;
+        }
+
+        .input-wrapper i {
+            position: absolute;
+            left: 1.2rem;
+            top: 50%;
+            transform: translateY(-50%);
+            color: rgba(255, 255, 255, 0.3);
+            font-size: 1.2rem;
+            transition: color 0.3s;
+        }
+
+        .premium-input {
+            padding-left: 3.5rem !important;
+        }
+
+        .input-wrapper:focus-within i {
+            color: var(--primary-red);
+        }
+
+        .admin-btn-premium {
+            width: 100%;
+            padding: 1.2rem;
+            background: linear-gradient(135deg, #ff1111, #880000);
+            border: none;
+            border-radius: 18px;
+            color: #fff;
+            font-family: 'Orbitron';
+            font-weight: 900;
+            font-size: 0.85rem;
+            letter-spacing: 2px;
+            cursor: pointer;
+            position: relative;
+            overflow: hidden;
+            transition: all 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+            box-shadow: 0 15px 30px rgba(255, 17, 17, 0.3);
+        }
+
+        .admin-btn-premium:hover {
+            transform: translateY(-3px) scale(1.02);
+            box-shadow: 0 20px 40px rgba(255, 17, 17, 0.5);
+        }
+
+        .btn-shine {
+            position: absolute;
+            top: 0;
+            left: -100%;
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.2), transparent);
+            transition: 0.5s;
+        }
+
+        .admin-btn-premium:hover .btn-shine {
+            left: 100%;
+        }
+
+        .login-err-box {
+            display: none;
+            text-align: center;
+            margin-top: 1.5rem;
+            background: rgba(255, 68, 68, 0.08);
+            padding: 1rem;
+            border-radius: 14px;
+            border: 1px solid rgba(255, 68, 68, 0.2);
+            color: #ff4444;
+            font-family: 'Rajdhani';
+            font-weight: 700;
+            font-size: 0.85rem;
+            animation: shake 0.5s;
+        }
+
+        @keyframes shake {
+
+            0%,
+            100% {
+                transform: translateX(0);
+            }
+
+            25% {
+                transform: translateX(-5px);
+            }
+
+            75% {
+                transform: translateX(5px);
+            }
+        }
+
+        .login-footer {
+            margin-top: 2.5rem;
+            text-align: center;
+            font-family: 'Rajdhani';
+            font-size: 0.7rem;
+            color: rgba(255, 255, 255, 0.2);
+            letter-spacing: 2px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 0.5rem;
+        }
+
+        /* Success Overlay Upgrade */
+        .auth-overlay {
+            position: fixed;
+            inset: 0;
+            background: rgba(2, 2, 4, 0.95);
+            z-index: 10000;
+            display: none;
+            align-items: center;
+            justify-content: center;
+            backdrop-filter: blur(20px);
+        }
+
+        .success-content {
+            text-align: center;
+        }
+
+        .check-container {
+            position: relative;
+            width: 120px;
+            height: 120px;
+            margin: 0 auto 2.5rem;
+        }
+
+        .check-circle {
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 255, 157, 0.1);
+            border: 2px solid #00ff9d;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 4.5rem;
+            color: #00ff9d;
+            position: relative;
+            z-index: 2;
+        }
+
+        .check-ring {
+            position: absolute;
+            inset: -10px;
+            border: 2px solid rgba(0, 255, 157, 0.3);
+            border-radius: 50%;
+            animation: ring-pulse 1.5s infinite;
+        }
+
+        @keyframes ring-pulse {
+            0% {
+                transform: scale(1);
+                opacity: 1;
+            }
+
+            100% {
+                transform: scale(1.4);
+                opacity: 0;
+            }
+        }
+
+        .success-title {
+            font-family: 'Orbitron';
+            font-size: 2.2rem;
+            color: #fff;
+            letter-spacing: 6px;
+            margin-bottom: 0.8rem;
+        }
+
+        .success-desc {
+            font-family: 'Rajdhani';
+            color: rgba(255, 255, 255, 0.4);
+            font-weight: 700;
+            letter-spacing: 3px;
+        }
+    </style>
+</head>
+
+<body class="admin-body">
+    <div id="site-bg"></div>
+
+    <!-- Login Overlay -->
+    <div id="login-overlay" class="login-overlay hidden">
+        <div class="cyber-blobs">
+            <div class="blob b-1"></div>
+            <div class="blob b-2"></div>
+        </div>
+        <div class="login-box">
+            <div class="login-header">
+                <div class="logo-wrapper">
+                    <img src="logo.png" alt="KSX">
+                </div>
+                <div class="login-title">CONTROL <span class="text-gradient">CENTER</span></div>
+                <div class="login-subtitle">ADMINISTRATOR AUTHENTICATION</div>
+            </div>
+
+            <form id="login-form">
+                <div class="form-group">
+                    <label class="form-label">ACCESS ID</label>
+                    <div class="input-wrapper">
+                        <i class="ri-user-6-line"></i>
+                        <input type="email" id="username" class="premium-input" placeholder="ID KETIK DISINI..."
+                            autocomplete="username" required>
+                    </div>
+                </div>
+                <div class="form-group" id="group-uid" style="margin-top: 1.5rem; display: none;">
+                    <label class="form-label">SECURITY UID</label>
+                    <div class="input-wrapper">
+                        <i class="ri-shield-keyhole-line"></i>
+                        <input type="text" id="uid_input" class="premium-input" placeholder="UID KETIK DISINI...">
+                    </div>
+                </div>
+
+                <div class="form-group" id="group-pass" style="margin-top: 1.5rem; display: none;">
+                    <label class="form-label">SECURITY TOKEN</label>
+                    <div class="input-wrapper">
+                        <i class="ri-lock-password-line"></i>
+                        <input type="password" id="password" class="premium-input" placeholder="INPUT DISINI...">
+                    </div>
+                </div>
+
+                <div id="group-remember"
+                    style="margin-top: 1rem; display: none; align-items: center; gap: 0.5rem; cursor: pointer;">
+                    <input type="checkbox" id="remember_me" style="accent-color: #ff2525; cursor: pointer;">
+                    <label for="remember_me"
+                        style="font-family: 'Rajdhani'; color: var(--text-muted); font-size: 0.8rem; letter-spacing: 1px; cursor: pointer;">REMEMBER
+                        ME</label>
+                </div>
+
+                <div id="login-error" class="login-err-box">
+                    Invalid credentials!
+                </div>
+
+                <div style="margin-top: 2.5rem;">
+                    <button type="submit" class="admin-btn-premium">
+                        <span>ESTABLISH CONNECTION</span>
+                        <div class="btn-shine"></div>
+                    </button>
+                </div>
+            </form>
+
+            <div class="login-footer">
+                <i class="ri-shield-check-fill"></i> MILITARY GRADE SECURE BIMVXPLT
+            </div>
+        </div>
+    </div>
+
+    <!-- Success Overlay -->
+    <div id="success-overlay" class="auth-overlay">
+        <div class="success-content">
+            <div class="check-container">
+                <div class="check-circle">
+                    <i class="ri-checkbox-circle-fill"></i>
+                </div>
+                <div class="check-ring"></div>
+            </div>
+            <h1 class="success-title">ACCESS <span style="color: #00ff9d;">GRANTED</span></h1>
+            <p class="success-desc">SYNCHRONIZING SECURE DATABASE...</p>
+        </div>
+    </div>
+
+    <!-- Particles & Background (already present) -->
+
+    <script>
+        // Check if already logged in
+        firebase.auth().onAuthStateChanged(async (user) => {
+            if (user) {
+                const isAdmin = await verifyAdminSession();
+                if (isAdmin) {
+                    window.location.href = 'stats.html';
+                }
+            } else {
+                document.getElementById('login-overlay').classList.remove('hidden');
+
+                // Check if redirected due to inactivity
+                const urlParams = new URLSearchParams(window.location.search);
+                if (urlParams.get('reason') === 'inactivity') {
+                    const errEl = document.getElementById('login-error');
+                    errEl.style.display = 'block';
+                    errEl.style.background = 'rgba(255, 172, 51, 0.1)';
+                    errEl.style.color = '#ffac33';
+                    errEl.style.borderColor = 'rgba(255, 172, 51, 0.2)';
+                    errEl.innerHTML = "⚠️ SESSION EXPIRED PLEASE RELOGIN";
+                }
+            }
+        });
+
+        function logout() {
+            firebase.auth().signOut().then(() => {
+                window.location.reload();
+            });
+        }
+    </script>
+
+    <script>
+        const loginOverlay = document.getElementById('login-overlay');
+        const adminContent = document.getElementById('admin-content');
+        const loginForm = document.getElementById('login-form');
+        const userInp = document.getElementById('username');
+        const uidInp = document.getElementById('uid_input');
+        const passInp = document.getElementById('password');
+        const errEl = document.getElementById('login-error');
+        const submitBtn = loginForm.querySelector('button[type="submit"]');
+
+        const groupID = userInp.closest('.form-group');
+        const groupUID = document.getElementById('group-uid');
+        const groupPass = document.getElementById('group-pass');
+        const groupRemember = document.getElementById('group-remember');
+        const rememberInp = document.getElementById('remember_me');
+
+        let currentStep = 'ID'; // ID -> UID -> PASS
+        let typedUID = '';
+
+        loginForm.onsubmit = async (e) => {
+            e.preventDefault();
+            errEl.style.display = 'none';
+
+            if (currentStep === 'ID') {
+                await handleStepID();
+            } else if (currentStep === 'UID') {
+                await handleStepUID();
+            } else {
+                await handleStepFinal();
+            }
+        }; // End onsubmit
+
+        async function handleStepID() {
+            const email = userInp.value.trim();
+            if (!email) return;
+
+            // Simple format check
+            if (!email.includes('@')) {
+                errEl.innerHTML = "❌ FORMAT ACCESS ID SALAH!";
+                errEl.style.display = 'block';
+                return;
+            }
+
+            currentStep = 'UID';
+            userInp.readOnly = true;
+            userInp.style.opacity = '0.6';
+            groupUID.style.display = 'block';
+            submitBtn.innerHTML = 'VALIDATE UID';
+        }
+
+        async function handleStepUID() {
+            const uidIn = uidInp.value.trim();
+            if (!uidIn) {
+                errEl.innerHTML = "❌ MASUKIN UID LU!";
+                errEl.style.display = 'block';
+                return;
+            }
+
+            typedUID = uidIn;
+            currentStep = 'PASS';
+            uidInp.readOnly = true;
+            uidInp.style.opacity = '0.6';
+            groupPass.style.display = 'block';
+            groupRemember.style.display = 'flex';
+            submitBtn.innerHTML = 'AUTHENTICATE';
+        }
+
+        async function handleStepFinal() {
+            const email = userInp.value.trim();
+            const pass = passInp.value.trim();
+
+            submitBtn.disabled = true;
+            submitBtn.innerHTML = '<i class="ri-loader-4-line ri-spin"></i> FINALIZING...';
+
+            try {
+                const isRemember = rememberInp.checked;
+                const persistence = isRemember ? firebase.auth.Auth.Persistence.LOCAL : firebase.auth.Auth.Persistence.SESSION;
+
+                await auth.setPersistence(persistence);
+
+                // Save remember me choice for data.js inactivity timer
+                localStorage.setItem('ksx_remember_session', isRemember ? 'true' : 'false');
+
+                const userCredential = await auth.signInWithEmailAndPassword(email, pass);
+                const user = userCredential.user;
+
+                // --- CRITICAL UID CHECK ---
+                if (user.uid !== typedUID) {
+                    await auth.signOut();
+                    throw new Error("❌ SECURITY UID TIDAK COCOK! AKSES DITOLAK.");
+                }
+
+                await logLogin(email);
+                showSuccess();
+            } catch (error) {
+                console.error("Login failed", error);
+                showError(error);
+                submitBtn.disabled = false;
+                submitBtn.innerHTML = 'AUTHENTICATE';
+            }
+        }
+
+        async function logLogin(email) {
+            try {
+                const ipRes = await fetch('https://api.ipify.org?format=json');
+                const ipData = await ipRes.json();
+                await db.ref('admin_logs').push({
+                    email: email,
+                    ip: ipData.ip || 'Unknown',
+                    time: new Date().toISOString(),
+                    browser: navigator.userAgent
+                });
+            } catch (e) { console.warn(e); }
+        }
+
+        function showSuccess() {
+            document.getElementById('login-overlay').style.opacity = '0';
+            const successOverlay = document.getElementById('success-overlay');
+            successOverlay.style.display = 'flex';
+            setTimeout(() => { window.location.href = 'stats.html'; }, 1800);
+        }
+
+        function showError(error) {
+            errEl.style.display = 'block';
+            if (error.code === 'auth/not-authorized') {
+                errEl.innerHTML = "❌ ACCESS DENIED: INVALID AUTHORIZATION!";
+            } else if (error.message && error.message.includes('UID')) {
+                errEl.innerHTML = error.message;
+            } else if (error.code === 'auth/wrong-password' || error.code === 'auth/user-not-found' || error.code === 'auth/invalid-credential') {
+                errEl.innerHTML = "❌ INVALID ID OR TOKEN!";
+            } else {
+                errEl.innerHTML = `❌ Error: ${error.code || 'Verification Failed'}`;
+            }
+        }
+
+        function logout() {
+            auth.signOut().then(() => {
+                // logout logic
+            }).catch((error) => {
+                console.error("Sign Out Error", error);
+            });
+        }
+
+        /* ── Particles Effect ── */
+        const canvas = document.createElement('canvas');
+        canvas.id = 'particles-canvas';
+        document.getElementById('site-bg').appendChild(canvas);
+        const ctx = canvas.getContext('2d');
+        let particles = [];
+
+        function resize() {
+            canvas.width = window.innerWidth;
+            canvas.height = window.innerHeight;
+        }
+        window.onresize = resize;
+        resize();
+
+        class Particle {
+            constructor() {
+                this.x = Math.random() * canvas.width;
+                this.y = Math.random() * canvas.height;
+                this.size = Math.random() * 2 + 0.5;
+                this.sx = Math.random() * 0.4 - 0.2;
+                this.sy = Math.random() * 0.4 - 0.2;
+                this.opacity = Math.random() * 0.5 + 0.2;
+            }
+            update() {
+                this.x += this.sx;
+                this.y += this.sy;
+                if (this.x < 0 || this.x > canvas.width) this.sx *= -1;
+                if (this.y < 0 || this.y > canvas.height) this.sy *= -1;
+            }
+            draw() {
+                ctx.fillStyle = `rgba(255, 37, 37, ${this.opacity * 0.5})`;
+                ctx.beginPath();
+                ctx.arc(this.x, this.y, this.size, 0, Math.PI * 2);
+                ctx.fill();
+            }
+        }
+
+        for (let i = 0; i < 60; i++) particles.push(new Particle());
+
+        function animate() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            particles.forEach(p => { p.update(); p.draw(); });
+            requestAnimationFrame(animate);
+        }
+        animate();
+
+    </script>
+</body>
+
+</html>

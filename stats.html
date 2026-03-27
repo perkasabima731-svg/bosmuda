@@ -1,0 +1,2078 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>KSX ANALYTICS | Revenue & Growth</title>
+    <link rel="stylesheet" href="base.css?v=2.0">
+    <link rel="stylesheet" href="admin.css?v=2.0">
+    <link href="https://cdn.jsdelivr.net/npm/remixicon@3.5.0/fonts/remixicon.css" rel="stylesheet">
+    <link
+        href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Rajdhani:wght@500;600;700&family=Inter:wght@300;400;500;600&family=Space+Grotesk:wght@300;400;500;700&display=swap"
+        rel="stylesheet">
+
+    <!-- Firebase SDK -->
+    <script src="https://www.gstatic.com/firebasejs/10.11.0/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.11.0/firebase-auth-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.11.0/firebase-database-compat.js"></script>
+    <!-- Data & Firebase Init -->
+    <script src="data.js"></script>
+
+    <!-- Chart.js -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+    <style>
+        /* Specific components for Statistics Hub only */
+        .metrics-grid {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 1.5rem;
+            margin-bottom: 3rem;
+        }
+
+        .metric-card-pro {
+            background: rgba(10, 10, 15, 0.4);
+            border: 1px solid rgba(255, 255, 255, 0.05);
+            border-radius: 24px;
+            padding: 1.8rem;
+            backdrop-filter: blur(20px);
+            position: relative;
+            overflow: hidden;
+            transition: all 0.3s cubic-bezier(0.165, 0.84, 0.44, 1);
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            min-height: 200px;
+        }
+
+        .metric-card-pro:hover {
+            transform: translateY(-5px);
+            background: rgba(255, 255, 255, 0.03);
+            border-color: rgba(255, 255, 255, 0.12);
+            box-shadow: 0 15px 35px rgba(0, 0, 0, 0.4);
+        }
+
+        .metric-label {
+            font-family: 'Rajdhani', sans-serif;
+            text-transform: uppercase;
+            font-size: 0.7rem;
+            letter-spacing: 2px;
+            font-weight: 700;
+            color: rgba(255, 255, 255, 0.3);
+            margin-bottom: 0.5rem;
+        }
+
+        .metric-value {
+            font-family: 'Space Grotesk', sans-serif !important;
+            font-size: 2.2rem !important;
+            font-weight: 700;
+            color: #fff;
+            line-height: 1.1;
+            margin: 0.5rem 0;
+            letter-spacing: -1px;
+        }
+
+        .metric-sub {
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            font-family: 'Inter', sans-serif;
+            font-size: 0.75rem;
+            font-weight: 600;
+        }
+
+        .trend-up {
+            color: var(--accent-green) !important;
+            opacity: 0.8;
+        }
+
+        .trend-down {
+            color: var(--primary-red) !important;
+            opacity: 0.8;
+        }
+
+        .charts-row {
+            display: grid;
+            grid-template-columns: 2fr 1fr;
+            gap: 2rem;
+            margin-bottom: 3rem;
+        }
+
+        .chart-box {
+            background: var(--glass-bg);
+            border: 1px solid var(--glass-border);
+            border-radius: 30px;
+            padding: 2.5rem;
+            backdrop-filter: var(--glass-blur);
+        }
+
+        .chart-title {
+            font-family: 'Orbitron', sans-serif;
+            font-size: 1.1rem;
+            color: #fff;
+            letter-spacing: 1.5px;
+            margin-bottom: 2rem;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .chart-container-inner {
+            height: 350px;
+            position: relative;
+        }
+
+        .trading-sidebar i {
+            transition: all 0.3s ease;
+        }
+
+        .trading-sidebar i:hover {
+            color: #fff !important;
+            transform: scale(1.2);
+            filter: drop-shadow(0 0 10px rgba(255, 255, 255, 0.3));
+        }
+
+        .pro-card-fullscreen {
+            position: fixed !important;
+            top: 0;
+            left: 0;
+            width: 100vw;
+            height: 100vh;
+            z-index: 9999;
+            background: radial-gradient(circle at top right, #0d1421, #060a12) !important;
+            padding: 4rem !important;
+            border-radius: 0 !important;
+            margin: 0 !important;
+            animation: fsIn 0.5s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+
+        .pro-card-fullscreen .chart-container-inner {
+            height: calc(100vh - 250px) !important;
+        }
+
+        @keyframes fsIn {
+            from {
+                opacity: 0;
+                transform: scale(1.1);
+            }
+
+            to {
+                opacity: 1;
+                transform: scale(1);
+            }
+        }
+
+        .data-table-section {
+            background: var(--glass-bg);
+            border: 1px solid var(--glass-border);
+            border-radius: 30px;
+            padding: 2rem;
+            backdrop-filter: var(--glass-blur);
+        }
+
+        .pro-table {
+            width: 100%;
+            border-collapse: collapse;
+            font-family: 'Inter', sans-serif;
+        }
+
+        .pro-table th {
+            text-align: left;
+            padding: 1.2rem;
+            font-family: 'Rajdhani', sans-serif;
+            font-weight: 700;
+            color: rgba(255, 255, 255, 0.3);
+            text-transform: uppercase;
+            letter-spacing: 1.5px;
+            font-size: 0.75rem;
+            border-bottom: 1px solid var(--glass-border);
+        }
+
+        .pro-table td {
+            padding: 1.2rem;
+            color: #fff;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.03);
+            font-size: 0.9rem;
+        }
+
+        .badge-pro {
+            padding: 0.4rem 0.8rem;
+            border-radius: 10px;
+            font-size: 0.7rem;
+            font-family: 'Orbitron', sans-serif;
+            font-weight: 600;
+            letter-spacing: 1px;
+        }
+
+        .badge-android {
+            background: rgba(0, 255, 136, 0.1);
+            color: #00ff88;
+            border: 1px solid rgba(0, 255, 136, 0.2);
+        }
+
+        .badge-pc {
+            background: rgba(255, 204, 0, 0.1);
+            color: var(--accent-gold);
+            border: 1px solid rgba(255, 204, 0, 0.2);
+        }
+
+        .loading-screen-pro {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: #0a0a0b;
+            z-index: 10000;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 2rem;
+            transition: opacity 0.8s cubic-bezier(0.165, 0.84, 0.44, 1);
+        }
+
+        .pulse-loader {
+            width: 80px;
+            height: 80px;
+            background: var(--primary-red);
+            border-radius: 50%;
+            animation: pulse 1.5s infinite ease-in-out;
+            box-shadow: 0 0 50px rgba(255, 31, 31, 0.4);
+        }
+
+        @keyframes pulse {
+            0% {
+                transform: scale(0.6);
+                opacity: 0.4;
+            }
+
+            50% {
+                transform: scale(1);
+                opacity: 0.8;
+            }
+
+            100% {
+                transform: scale(1.2);
+                opacity: 0;
+            }
+        }
+
+        @media (max-width: 1400px) {
+            .metrics-grid {
+                grid-template-columns: repeat(2, 1fr);
+            }
+
+            .charts-row {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        @media (max-width: 600px) {
+            .dashboard-header {
+                flex-direction: column;
+                align-items: flex-start !important;
+                gap: 1rem;
+            }
+
+            .dashboard-title {
+                font-size: 1.6rem !important;
+            }
+        }
+
+        /* Admin Login Logs Styling */
+        .admin-log-item {
+            display: flex;
+            align-items: center;
+            gap: 1rem;
+            padding: 1rem;
+            background: rgba(255, 255, 255, 0.02);
+            border: 1px solid rgba(255, 255, 255, 0.05);
+            border-radius: 14px;
+            margin-bottom: 0.8rem;
+            transition: all 0.3s;
+        }
+
+        .admin-log-item:hover {
+            background: rgba(255, 255, 255, 0.04);
+            border-color: rgba(255, 255, 255, 0.1);
+        }
+
+        .log-icon {
+            width: 40px;
+            height: 40px;
+            border-radius: 10px;
+            background: rgba(255, 17, 17, 0.1);
+            color: var(--primary-red);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.2rem;
+        }
+
+        .log-info {
+            flex: 1;
+            overflow: hidden;
+        }
+
+        .log-email {
+            font-family: 'Orbitron';
+            font-size: 0.75rem;
+            font-weight: 700;
+            color: #fff;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+            overflow: hidden;
+        }
+
+        .log-meta {
+            font-family: 'Rajdhani';
+            font-size: 0.8rem;
+            color: rgba(255, 255, 255, 0.4);
+            margin-top: 2px;
+        }
+
+        .log-time {
+            font-family: 'Space Grotesk';
+            font-size: 0.75rem;
+            color: var(--accent-cyan);
+            font-weight: 700;
+            flex-shrink: 0;
+        }
+
+        .security-alert {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.5rem;
+            background: rgba(255, 204, 0, 0.1);
+            border: 1px solid rgba(255, 204, 0, 0.3);
+            color: #ffcc00;
+            padding: 4px 12px;
+            border-radius: 20px;
+            font-family: 'Orbitron';
+            font-size: 0.6rem;
+            font-weight: 800;
+            letter-spacing: 1px;
+            margin-left: 1rem;
+            animation: pulse-warn 2s infinite;
+        }
+
+        @keyframes pulse-warn {
+            0% {
+                opacity: 0.6;
+                box-shadow: 0 0 0 rgba(255, 204, 0, 0);
+            }
+
+            50% {
+                opacity: 1;
+                box-shadow: 0 0 10px rgba(255, 204, 0, 0.3);
+            }
+
+            100% {
+                opacity: 0.6;
+                box-shadow: 0 0 0 rgba(255, 204, 0, 0);
+            }
+        }
+    </style>
+</head>
+
+<body class="admin-body">
+    <div id="site-bg"></div>
+    <div id="ksx-toast"></div>
+    <div class="stats-layout">
+        <aside class="stats-sidebar">
+            <button class="collapse-btn" id="sidebar-toggle-btn" onclick="toggleSidebar()">
+                <i class="ri-arrow-left-s-line"></i>
+            </button>
+            <div class="sidebar-logo" style="gap: 1.5rem;">
+                <img src="logo.png" alt="KSX"
+                    style="height: 48px; width: auto; filter: drop-shadow(0 0 10px rgba(255,31,31,0.3));">
+                <div style="display: flex; flex-direction: column;">
+                    <span class="logo" style="font-size: 0.95rem; line-height: 1;">KSX ADMINISTRATOR</span>
+                    <span
+                        style="font-size: 0.65rem; font-family: 'Rajdhani'; color: var(--accent-cyan); font-weight: 700; letter-spacing: 1px;">ANALYTICS
+                        v3.0</span>
+                </div>
+            </div>
+
+            <nav class="sidebar-nav">
+                <a href="stats.html" class="sidebar-link active"><i class="ri-dashboard-fill"></i>
+                    <span>STATISTIC</span></a>
+                <a href="orders.html" class="sidebar-link"><i class="ri-shopping-cart-2-fill"></i>
+                    <span>ORDER MANAGER</span></a>
+                <a href="database.html" class="sidebar-link"><i class="ri-database-2-fill"></i>
+                    <span>DATABASE</span></a>
+
+                <div class="sidebar-section-label">ANDROID KSX</div>
+                <a href="products.html?platform=android" class="sidebar-link">
+                    <i class="ri-android-line"></i> <span>PRODUCTS</span>
+                </a>
+                <a href="downloads.html?platform=android" class="sidebar-link">
+                    <i class="ri-add-box-line"></i> <span>ADD ITEM</span>
+                </a>
+
+                <div class="sidebar-section-label">COMPUTER KSX</div>
+                <a href="products.html?platform=pc" class="sidebar-link">
+                    <i class="ri-computer-line"></i> <span>PRODUCTS</span>
+                </a>
+                <a href="downloads.html?platform=pc" class="sidebar-link">
+                    <i class="ri-add-box-line"></i> <span>ADD ITEM</span>
+                </a>
+
+                <div class="sidebar-section-label">MANAGEMENT</div>
+                <a href="news.html" class="sidebar-link"><i class="ri-newspaper-line"></i> <span>NEWS</span></a>
+                <a href="testimonials.html" class="sidebar-link"><i class="ri-chat-smile-3-fill"></i>
+                    <span>TESTIMONIAL</span></a>
+                <a href="payment.html" class="sidebar-link"><i class="ri-secure-payment-fill"></i>
+                    <span>PAYMENTS</span></a>
+            </nav>
+
+            <div style="margin-top: auto;">
+                <a href="#" onclick="logout()" class="sidebar-link" style="color: var(--primary-red);"><i
+                        class="ri-logout-box-r-line"></i> <span>LOG OUT ADMINISTRATOR</span></a>
+            </div>
+        </aside>
+
+        <!-- Mobile Toggle Button -->
+        <button class="mobile-menu-toggle" onclick="toggleMobileNav()">
+            <i class="ri-menu-4-fill" id="menu-icon"></i>
+        </button>
+
+        <main class="stats-content">
+            <header class="dashboard-header"
+                style="display: flex; justify-content: space-between; align-items: flex-end; margin-bottom: 3.5rem;">
+                <div>
+                    <h1 class="dashboard-title"
+                        style="font-family:'Orbitron'; font-size: 2.8rem; letter-spacing: -1px; margin-bottom: 0.5rem;">
+                        <span class="text-gradient">STATISTICS</span>
+                    </h1>
+                    <div style="display: flex; align-items: center; gap: 1rem;">
+                        <span style="width: 40px; height: 1px; background: var(--primary-red);"></span>
+                        <p
+                            style="font-family:'Rajdhani'; color:rgba(255,255,255,0.4); font-weight: 600; font-size: 0.9rem; letter-spacing: 2px; text-transform: uppercase;">
+                            Analitik Pendapatan & Performa Node Aktual
+                        </p>
+                    </div>
+                </div>
+
+                <div style="display: flex; align-items: center; gap: 1.5rem;">
+                    <div style="text-align: right;">
+                        <span id="current-date"
+                            style="font-family:'Space Grotesk'; color:#fff; font-weight:700; font-size: 1.1rem; display: block; letter-spacing: 1px;">--
+                            --- ----</span>
+                        <div style="display: flex; align-items: center; gap: 0.5rem; justify-content: flex-end;">
+                            <span id="auth-status-badge"
+                                style="font-size: 0.65rem; color:var(--accent-cyan); font-family:'Orbitron'; font-weight: 900; letter-spacing: 2px; text-transform: uppercase; opacity: 0.8;">
+                                GERBANG: AMAN
+                            </span>
+                            <div id="security-warning-area"></div>
+                            <span style="color: rgba(255,255,255,0.2); font-size: 0.6rem;">|</span>
+                            <span id="reset-status"
+                                style="font-size: 0.65rem; color:var(--accent-green); font-family:'Orbitron'; font-weight: 900; letter-spacing: 2px; text-transform: uppercase; opacity: 0.8;">
+                                STATUS NODE: ONLINE
+                            </span>
+                        </div>
+                    </div>
+                    <button id="reset-btn" onclick="startResetCountdown()" class="admin-btn btn-primary-pro"
+                        style="padding: 0.7rem 1.4rem; font-size: 0.7rem; display: flex; align-items: center; gap: 0.5rem;">
+                        <i class="ri-refresh-line"></i> RESET STATS
+                    </button>
+                </div>
+            </header>
+
+            <!-- FINANCIAL METRICS SECTION -->
+            <div
+                style="font-family: 'Rajdhani'; font-size: 0.85rem; font-weight: 700; color: rgba(255,255,255,0.4); letter-spacing: 4px; margin-bottom: 1.2rem; display: flex; align-items: center; gap: 1rem;">
+                <div
+                    style="height: 1px; width: 40px; background: linear-gradient(90deg, transparent, rgba(255,255,255,0.2));">
+                </div>
+                KEUANGAN & PENDAPATAN
+                <div
+                    style="height: 1px; flex: 1; background: linear-gradient(90deg, rgba(255,255,255,0.1), transparent);">
+                </div>
+            </div>
+            <div class="metrics-grid" style="margin-bottom: 3.5rem;">
+                <!-- Daily Performance (Moved to start) -->
+                <div class="metric-card-pro">
+                    <div
+                        style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 1rem;">
+                        <div class="stat-icon-wrapper" style="color: var(--accent-cyan); margin: 0;">
+                            <i class="ri-flashlight-line"></i>
+                        </div>
+                        <div style="text-align: right;">
+                            <span class="metric-label" style="margin: 0;">DAILY REVENUE</span>
+                            <div style="font-size: 0.6rem; color: var(--accent-cyan); font-weight: 700;">REAL-TIME</div>
+                        </div>
+                    </div>
+                    <div>
+                        <span class="metric-label">PENDAPATAN HARI INI</span>
+                        <div style="display: flex; align-items: baseline; gap: 10px;">
+                            <div class="metric-value" id="val-today-rev-main">Rp 0</div>
+                            <span id="growth-today"
+                                style="font-size: 0.8rem; font-family: 'Space Grotesk'; font-weight: 700; padding: 2px 6px; border-radius: 4px; display: none;"></span>
+                        </div>
+                    </div>
+                    <div class="metric-sub trend-up" style="color: var(--accent-cyan);">
+                        <i class="ri-line-chart-line"></i>
+                        <span id="label-today-count">0 Active Modules</span>
+                    </div>
+                </div>
+
+                <!-- Monthly Performace -->
+                <div class="metric-card-pro">
+                    <div
+                        style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 1rem;">
+                        <div class="stat-icon-wrapper" style="color: var(--primary-red); margin: 0;">
+                            <i class="ri-funds-line"></i>
+                        </div>
+                        <div style="text-align: right;">
+                            <span class="metric-label" style="margin: 0;">MONTHLY GROWTH</span>
+                            <div style="font-size: 0.6rem; color: var(--primary-red); font-weight: 700;">REAL-TIME</div>
+                        </div>
+                    </div>
+                    <div>
+                        <span class="metric-label">PERFORMA BULAN INI</span>
+                        <div style="display: flex; align-items: baseline; gap: 10px;">
+                            <div class="metric-value" id="val-month-rev">Rp 0</div>
+                            <span id="growth-month"
+                                style="font-size: 0.8rem; font-family: 'Space Grotesk'; font-weight: 700; padding: 2px 6px; border-radius: 4px; display: none;"></span>
+                        </div>
+                    </div>
+                    <div class="metric-sub trend-up" id="trend-month">
+                        <i class="ri-line-chart-line"></i>
+                        <span id="label-month-count">0 Active Modules</span>
+                    </div>
+                </div>
+
+                <!-- Total Revenue -->
+                <div class="metric-card-pro" style="position: relative;">
+                    <div
+                        style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 1rem;">
+                        <div class="stat-icon-wrapper" style="color: var(--accent-gold); margin: 0;">
+                            <i class="ri-wallet-3-line"></i>
+                        </div>
+                        <div style="text-align: right;">
+                            <span class="metric-label" style="margin: 0;">TOTAL REVENUE</span>
+                            <div style="font-size: 0.6rem; color: var(--accent-gold); font-weight: 700;">ACCUMULATIVE
+                            </div>
+                        </div>
+                    </div>
+                    <div>
+                        <span class="metric-label">PENDAPATAN AKUMULATIF <button onclick="toggleBaseRevEdit()"
+                                style="background:none; border:none; color:rgba(255,255,255,0.3); cursor:pointer;"><i
+                                    class="ri-pencil-line"></i></button></span>
+                        <div class="metric-value" id="val-total-rev">Rp 0</div>
+
+                        <!-- Base Revenue Edit Area -->
+                        <div id="base-rev-edit-area" style="display:none; margin-top:0.8rem;">
+                            <label style="font-size:0.6rem; color:rgba(255,255,255,0.5); font-family:'Orbitron';">BASE
+                                REVENUE</label>
+                            <input type="number" id="base-rev-input" value="22300000"
+                                style="background: rgba(255,255,255,0.05); border: 1px solid rgba(255,204,0,0.3); border-radius: 8px; color: #fff; font-family: 'Orbitron'; font-size: 0.85rem; padding: 0.5rem 0.8rem; width: 100%; box-sizing: border-box;"
+                                placeholder="Base revenue..." min="0">
+                            <div style="display: flex; gap: 0.5rem; margin-top: 0.5rem;">
+                                <button onclick="saveBaseRev()"
+                                    style="flex:1; background: rgba(255,204,0,0.15); border: 1px solid rgba(255,204,0,0.4); border-radius: 8px; color: #ffcc00; font-family: 'Orbitron'; font-size: 0.6rem; padding: 0.4rem; cursor: pointer;">SIMPAN</button>
+                                <button onclick="cancelBaseRevEdit()"
+                                    style="flex:1; background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.1); border-radius: 8px; color: rgba(255,255,255,0.4); font-family: 'Orbitron'; font-size: 0.6rem; padding: 0.4rem; cursor: pointer;">BATAL</button>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="metric-sub" style="color: rgba(255,255,255,0.2); margin-top: 0.8rem;">
+                        <i class="ri-shield-check-line"></i>
+                        <span>Verified Ledger System</span>
+                    </div>
+                </div>
+
+                <!-- Saldo Saat Ini -->
+                <div class="metric-card-pro"
+                    style="border-left: 3px solid #00e676; background: linear-gradient(135deg, rgba(0,230,118,0.06) 0%, rgba(10,10,12,0.8) 100%); position: relative;">
+                    <div
+                        style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 1rem;">
+                        <div class="stat-icon-wrapper" style="color: #00e676; margin: 0;">
+                            <i class="ri-bank-card-line"></i>
+                        </div>
+                        <div style="text-align: right;">
+                            <span class="metric-label" style="margin: 0;">CURRENT BALANCE</span>
+                            <div style="font-size: 0.6rem; color: #00e676; font-weight: 700;">MANUAL CONTROL</div>
+                        </div>
+                    </div>
+                    <div>
+                        <span class="metric-label">SALDO SAAT INI</span>
+                        <div class="metric-value" id="val-saldo" style="text-shadow: 0 0 15px rgba(0,230,118,0.25);">Rp
+                            0</div>
+                        <div id="saldo-edit-area" style="display:none; margin-top: 0.8rem; display: none;">
+                            <input type="number" id="saldo-input"
+                                style="background: rgba(255,255,255,0.05); border: 1px solid rgba(0,230,118,0.3); border-radius: 8px; color: #fff; font-family: 'Orbitron'; font-size: 0.85rem; padding: 0.5rem 0.8rem; width: 100%; box-sizing: border-box;"
+                                placeholder="Masukkan saldo..." min="0">
+                            <div style="display: flex; gap: 0.5rem; margin-top: 0.5rem;">
+                                <button onclick="saveSaldo()"
+                                    style="flex:1; background: rgba(0,230,118,0.15); border: 1px solid rgba(0,230,118,0.4); border-radius: 8px; color: #00e676; font-family: 'Orbitron'; font-size: 0.6rem; padding: 0.4rem; cursor: pointer;">SIMPAN</button>
+                                <button onclick="cancelSaldoEdit()"
+                                    style="flex:1; background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.1); border-radius: 8px; color: rgba(255,255,255,0.4); font-family: 'Orbitron'; font-size: 0.6rem; padding: 0.4rem; cursor: pointer;">BATAL</button>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="metric-sub" style="margin-top: 0.8rem; justify-content: space-between;">
+                        <span
+                            style="color: rgba(0,230,118,0.5); font-size: 0.65rem; font-family: 'Rajdhani'; letter-spacing: 1px;">DANA
+                            TERSEDIA</span>
+                        <button onclick="toggleSaldoEdit()" id="saldo-edit-btn"
+                            style="background: rgba(0,230,118,0.1); border: 1px solid rgba(0,230,118,0.25); border-radius: 6px; color: #00e676; font-family: 'Orbitron'; font-size: 0.55rem; padding: 0.25rem 0.6rem; cursor: pointer; letter-spacing: 1px;">
+                            <i class="ri-edit-line"></i> EDIT
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- USER METRICS SECTION -->
+            <div
+                style="font-family: 'Rajdhani'; font-size: 0.85rem; font-weight: 700; color: rgba(255,255,255,0.4); letter-spacing: 4px; margin-bottom: 1.2rem; display: flex; align-items: center; gap: 1rem;">
+                <div
+                    style="height: 1px; width: 40px; background: linear-gradient(90deg, transparent, rgba(255,255,255,0.2));">
+                </div>
+                STATISTIK PENGGUNA KSX
+                <div
+                    style="height: 1px; flex: 1; background: linear-gradient(90deg, rgba(255,255,255,0.1), transparent);">
+                </div>
+            </div>
+            <div class="metrics-grid" style="margin-bottom: 3.5rem;">
+                <!-- Android Node -->
+                <div class="metric-card-pro"
+                    style="border-radius: 12px 36px 12px 36px; border-left: 3px solid var(--accent-green); background: linear-gradient(135deg, rgba(0,255,157,0.05) 0%, rgba(10,10,12,0.8) 100%);">
+                    <div
+                        style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 1rem;">
+                        <div class="stat-icon-wrapper"
+                            style="color: var(--accent-green); margin: 0; background: rgba(0,255,157,0.1); border-radius: 8px 16px 8px 16px;">
+                            <i class="ri-android-line"></i>
+                        </div>
+                        <div style="text-align: right;">
+                            <span class="metric-label" style="margin: 0;">MOBILE SECTOR</span>
+                            <div style="font-size: 0.6rem; color: var(--accent-green); font-weight: 700;">ACTIVE NODES
+                            </div>
+                        </div>
+                    </div>
+                    <div>
+                        <span class="metric-label">TOTAL USER KSX ANDROID</span>
+                        <div class="metric-value" id="val-andro-count"
+                            style="text-shadow: 0 0 15px rgba(0,255,157,0.3);">0</div>
+                    </div>
+                    <div class="metric-sub" style="color:rgba(0, 255, 157, 0.4)">
+                        <i class="ri-pulse-line"></i>
+                        <span id="val-andro-units"
+                            style="font-family: 'Space Grotesk'; font-weight: 800; letter-spacing: 1px;">0</span>
+                        <span>UNITS AKTIF ANDROID</span>
+                    </div>
+                </div>
+
+                <!-- PC Node -->
+                <div class="metric-card-pro"
+                    style="border-radius: 12px 36px 12px 36px; border-left: 3px solid var(--accent-cyan); background: linear-gradient(135deg, rgba(0,247,255,0.05) 0%, rgba(10,10,12,0.8) 100%);">
+                    <div
+                        style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 1rem;">
+                        <div class="stat-icon-wrapper"
+                            style="color: var(--accent-cyan); margin: 0; background: rgba(0,247,255,0.1); border-radius: 8px 16px 8px 16px;">
+                            <i class="ri-terminal-box-line"></i>
+                        </div>
+                        <div style="text-align: right;">
+                            <span class="metric-label" style="margin: 0;">DESKTOP SECTOR</span>
+                            <div style="font-size: 0.6rem; color: var(--accent-cyan); font-weight: 700;">SYSTEM ACTIVE
+                            </div>
+                        </div>
+                    </div>
+                    <div>
+                        <span class="metric-label">TOTAL USER COMPUTER</span>
+                        <div class="metric-value" id="val-pc-count" style="text-shadow: 0 0 15px rgba(0,247,255,0.3);">0
+                        </div>
+                    </div>
+                    <div class="metric-sub" style="color:rgba(0, 247, 255, 0.4)">
+                        <i class="ri-radar-line"></i>
+                        <span id="val-pc-units"
+                            style="font-family: 'Space Grotesk'; font-weight: 800; letter-spacing: 1px;">0</span>
+                        <span>UNITS AKTIF PC</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Market Stats Chart -->
+            <div class="charts-row" style="grid-template-columns: 1fr; margin-bottom: 2rem;">
+                <div class="pro-card" id="market-stats-card-v2" style="padding: 2.5rem; transition: all 0.3s ease;">
+                    <div class="chart-title" style="margin-bottom: 2.5rem;">
+                        <div style="display: flex; align-items: center; gap: 1rem;">
+                            <div style="width: 4px; height: 16px; background: var(--primary-red); border-radius: 2px;">
+                            </div>
+                            <span style="font-size: 0.9rem; font-weight: 900; letter-spacing: 2px;">KSX MARKET
+                                STATS</span>
+                            <div
+                                style="font-size: 0.6rem; display: flex; align-items: center; gap: 1.5rem; margin-left: auto;">
+                                <div style="display: flex; gap: 0.5rem; margin-right: 1rem;">
+                                    <button onclick="window.toggleChartType()" id="chart-mode-btn"
+                                        style="background: rgba(0,255,157,0.1); color: #00ff9d; border: 1px solid rgba(0,255,157,0.3); padding: 4px 10px; border-radius: 6px; cursor: pointer; font-family: 'Orbitron'; transition: 0.2s;"><i
+                                            class="ri-line-chart-line"></i> AREA MODE</button>
+                                    <button onclick="window.zoomKSXChart('far')"
+                                        style="background: rgba(255,255,255,0.05); color: #fff; border: 1px solid rgba(255,255,255,0.1); padding: 4px 10px; border-radius: 6px; cursor: pointer; font-family: 'Orbitron'; transition: 0.2s;"
+                                        onmouseover="this.style.background='rgba(255,255,255,0.1)'"
+                                        onmouseout="this.style.background='rgba(255,255,255,0.05)'"><i
+                                            class="ri-zoom-out-line"></i> ZOOM FAR</button>
+                                    <button onclick="window.zoomKSXChart('near')"
+                                        style="background: rgba(255,255,255,0.05); color: #fff; border: 1px solid rgba(255,255,255,0.1); padding: 4px 10px; border-radius: 6px; cursor: pointer; font-family: 'Orbitron'; transition: 0.2s;"
+                                        onmouseover="this.style.background='rgba(255,255,255,0.1)'"
+                                        onmouseout="this.style.background='rgba(255,255,255,0.05)'"><i
+                                            class="ri-zoom-in-line"></i> ZOOM NEAR</button>
+                                </div>
+                                <i class="ri-fullscreen-line" id="fs-btn-v2" onclick="window.toggleFullscreenV2()"
+                                    style="font-size: 1.2rem; cursor: pointer; color: rgba(255,255,255,0.3); transition: 0.3s;"
+                                    onmouseover="this.style.color='#fff'"
+                                    onmouseout="this.style.color='rgba(255,255,255,0.3)'" title="Full Screen"></i>
+                                <div style="display: flex; gap: 1rem; opacity: 0.6;">
+                                    <span style="color: var(--primary-red);"><i class="ri-record-circle-line"></i> DAILY
+                                        REVENUE CANDLESTICK</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <div id="wrapper-chart-v2"
+                        style="display: flex; height: 450px; background: rgba(0,0,0,0.2); border: 1px solid rgba(255,255,255,0.03); border-radius: 12px; overflow: hidden; position: relative;">
+                        <!-- Sidebar Toolbar -->
+                        <div class="trading-sidebar"
+                            style="width: 45px; flex-shrink: 0; display: flex; flex-direction: column; align-items: center; padding: 0.8rem 0; gap: 1.2rem; border-right: 1px solid rgba(255,255,255,0.05); background: rgba(0,0,0,0.4); z-index: 20;">
+                            <i class="ri-focus-3-line tb-tool active-tool" id="tool2-crosshair"
+                                onclick="window.setActiveTool2('crosshair')"
+                                style="color:var(--accent-cyan); font-size: 1.1rem; cursor: pointer;"
+                                title="Crosshair"></i>
+                            <i class="ri-line-chart-line tb-tool" id="tool2-trendline"
+                                onclick="window.setActiveTool2('trendline')"
+                                style="color:rgba(255,255,255,0.3); font-size: 1.1rem; cursor: pointer;"
+                                title="Trend Line"></i>
+                            <i class="ri-bar-chart-horizontal-line tb-tool" id="tool2-fibo"
+                                onclick="window.setActiveTool2('fibo')"
+                                style="color:rgba(255,255,255,0.3); font-size: 1.1rem; cursor: pointer;"
+                                title="Fibonacci Retracement"></i>
+                            <i class="ri-ruler-2-line tb-tool" id="tool2-measure"
+                                onclick="window.setActiveTool2('measure')"
+                                style="color:rgba(255,255,255,0.3); font-size: 1.1rem; cursor: pointer;"
+                                title="Measure Range"></i>
+                            <i class="ri-brush-3-line tb-tool" id="tool2-brush" onclick="window.setActiveTool2('brush')"
+                                style="color:rgba(255,255,255,0.3); font-size: 1.1rem; cursor: pointer;"
+                                title="Brush"></i>
+                            <i class="ri-text tb-tool" id="tool2-text" onclick="window.setActiveTool2('text')"
+                                style="color:rgba(255,255,255,0.3); font-size: 1.1rem; cursor: pointer;"
+                                title="Text"></i>
+                            <div style="flex:1;"></div>
+                            <i class="ri-delete-bin-line" onclick="window.clearDrawings2()" title="Clear All Drawings"
+                                style="color:rgba(255,31,31,0.5); font-size: 1.1rem; cursor: pointer;"></i>
+                        </div>
+
+                        <div style="flex: 1; position: relative; height: 100%;">
+                            <!-- Simple Chart Canvas -->
+                            <canvas id="simpleCandleChart"
+                                style="position: absolute; left: 0; top: 0; width: 100%; height: 100%;"></canvas>
+                            <!-- Overlay Canvas for Drawings -->
+                            <canvas id="overlayCanvas"
+                                style="position: absolute; left: 0; top: 0; width: 100%; height: 100%; cursor: crosshair;"
+                                onmousedown="window.handleOverlayMouseDown(event)"
+                                onmousemove="window.handleOverlayMouseMove(event)"
+                                onmouseup="window.handleOverlayMouseUp(event)"
+                                onmouseleave="window.handleOverlayMouseLeave(event)"></canvas>
+                            <!-- Tooltip -->
+                            <div id="candle-tooltip"
+                                style="position: absolute; display: none; background: rgba(10,10,15,0.9); border: 1px solid rgba(255,255,255,0.1); padding: 10px; border-radius: 8px; font-family: 'Space Grotesk'; font-size: 0.7rem; color: #fff; pointer-events: none; z-index: 30; box-shadow: 0 4px 15px rgba(0,0,0,0.5);">
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Grafik Jumlah Pembeli -->
+            <div class="pro-card" style="padding: 2.5rem;">
+                <div class="chart-title" style="margin-bottom: 2rem;">
+                    <div style="display: flex; align-items: center; gap: 1rem;">
+                        <div style="width: 4px; height: 16px; background: var(--accent-gold); border-radius: 2px;">
+                        </div>
+                        <span style="font-size: 1rem; font-weight: 900;">STATUS JUMLAH PEMBELI</span>
+                    </div>
+                    <div style="display: flex; gap: 0.5rem;">
+                        <button id="btn-view-daily" onclick="switchBuyerView('daily')"
+                            style="font-family:'Orbitron'; font-size:0.6rem; padding:0.3rem 0.9rem; border-radius:10px; border:1px solid rgba(255,204,0,0.3); background:rgba(255,204,0,0.15); color:#ffcc00; cursor:pointer;">HARIAN</button>
+                        <button id="btn-view-monthly" onclick="switchBuyerView('monthly')"
+                            style="font-family:'Orbitron'; font-size:0.6rem; padding:0.3rem 0.9rem; border-radius:10px; border:1px solid rgba(255,255,255,0.1); background:rgba(255,255,255,0.04); color:rgba(255,255,255,0.4); cursor:pointer;">BULANAN</button>
+                    </div>
+                </div>
+                <div style="height: 280px;">
+                    <canvas id="buyerChart"></canvas>
+                </div>
+                <div style="display: flex; gap: 1.5rem; margin-top: 1.5rem;">
+                    <div
+                        style="background:rgba(255,255,255,0.03); border:1px solid rgba(255,255,255,0.06); border-radius:16px; padding: 1rem 1.5rem; flex:1; text-align:center;">
+                        <div
+                            style="font-family:'Rajdhani'; font-size:0.65rem; color:rgba(255,255,255,0.4); letter-spacing:2px; margin-bottom:0.3rem;">
+                            HARI INI</div>
+                        <div id="stat-today-buyers"
+                            style="font-family:'Orbitron'; font-size:1.4rem; font-weight:900; color:#ffcc00;">0
+                        </div>
+                        <div id="stat-today-rev"
+                            style="font-family:'Space Grotesk'; font-size:0.85rem; font-weight:700; color:#00f2ff; margin-top:0.3rem;">
+                            Rp 0</div>
+                    </div>
+                    <div
+                        style="background:rgba(255,255,255,0.03); border:1px solid rgba(255,255,255,0.06); border-radius:16px; padding: 1rem 1.5rem; flex:1; text-align:center;">
+                        <div
+                            style="font-family:'Rajdhani'; font-size:0.65rem; color:rgba(255,255,255,0.4); letter-spacing:2px; margin-bottom:0.3rem;">
+                            BULAN INI</div>
+                        <div id="stat-month-buyers"
+                            style="font-family:'Orbitron'; font-size:1.4rem; font-weight:900; color:#00ff9d;">0
+                        </div>
+                    </div>
+                    <div
+                        style="background:linear-gradient(135deg, rgba(255,255,255,0.08) 0%, rgba(255,255,255,0.01) 100%); border:1px solid rgba(255,255,255,0.2); border-radius:8px 24px 8px 24px; padding: 1rem 1.5rem; flex:1.1; text-align:center; position: relative; overflow: hidden; box-shadow: 0 4px 15px rgba(0,0,0,0.2);">
+                        <div
+                            style="position: absolute; top: 0; left: 0; right: 0; height: 3px; background: linear-gradient(90deg, transparent, rgba(255,255,255,0.5), transparent);">
+                        </div>
+                        <div
+                            style="font-family:'Rajdhani'; font-size:0.65rem; color:rgba(255,255,255,0.7); letter-spacing:2px; margin-bottom:0.3rem; font-weight: 700;">
+                            TOTAL PEMBELI</div>
+                        <div id="stat-total-buyers"
+                            style="font-family:'Orbitron'; font-size:1.6rem; font-weight:900; color:#fff; text-shadow: 0 0 10px rgba(255,255,255,0.4);">
+                            0</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- STATS AND TICKER -->
+            <div class="charts-row" style="grid-template-columns: 1fr; margin-bottom: 2rem;">
+                <!-- Target Tracker -->
+                <div class="pro-card"
+                    style="padding: 2.5rem; display: flex; flex-direction: column; justify-content: center; position: relative; overflow: hidden;">
+                    <div
+                        style="position: absolute; right: -20px; top: -20px; font-size: 15rem; color: rgba(255,255,255,0.02); pointer-events: none;">
+                        <i class="ri-rocket-2-fill"></i>
+                    </div>
+
+                    <div class="chart-title" style="margin-bottom: 2rem;">
+                        <div style="display: flex; align-items: center; gap: 1rem;">
+                            <div style="width: 4px; height: 16px; background: var(--accent-gold); border-radius: 2px;">
+                            </div>
+                            <span style="font-size: 0.9rem; font-weight: 900; letter-spacing: 2px;">MONTHLY REVENUE
+                                TARGET</span>
+                            <div
+                                style="margin-left: auto; background: rgba(255,204,0,0.1); color: var(--accent-gold); padding: 5px 10px; border-radius: 6px; font-size: 0.7rem; font-weight: 700; font-family: 'Orbitron'; border: 1px solid rgba(255,204,0,0.3);">
+                                TARGET: Rp 50.000.000
+                            </div>
+                        </div>
+                    </div>
+
+                    <div
+                        style="display: flex; justify-content: space-between; align-items: flex-end; margin-bottom: 0.8rem;">
+                        <div>
+                            <span
+                                style="font-size: 0.7rem; color: rgba(255,255,255,0.5); font-family: 'Orbitron'; letter-spacing: 1px;">TERCAPAI
+                                BULAN INI</span>
+                            <div id="target-achieved-val"
+                                style="font-size: 2rem; font-family: 'Space Grotesk'; font-weight: 800; color: #fff;">Rp
+                                0</div>
+                        </div>
+                        <div style="text-align: right;">
+                            <div id="target-percent-val"
+                                style="font-size: 1.5rem; font-family: 'Orbitron'; font-weight: 900; color: var(--accent-gold); text-shadow: 0 0 10px rgba(255,204,0,0.5);">
+                                0%</div>
+                        </div>
+                    </div>
+
+                    <div
+                        style="height: 12px; background: rgba(0,0,0,0.5); border-radius: 10px; overflow: hidden; border: 1px solid rgba(255,255,255,0.05); position: relative;">
+                        <div id="target-progress-bar"
+                            style="height: 100%; width: 0%; background: linear-gradient(90deg, #ff9900 0%, var(--accent-gold) 100%); border-radius: 10px; transition: width 1.5s cubic-bezier(0.1, 0, 0.3, 1); box-shadow: 0 0 15px rgba(255,204,0,0.5);">
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Live Transaction Feed -->
+                <div class="pro-card" style="padding: 2.5rem; display: flex; flex-direction: column;">
+                    <div class="chart-title" style="margin-bottom: 1.5rem;">
+                        <div style="display: flex; align-items: center; gap: 1rem;">
+                            <div
+                                style="width: 8px; height: 8px; background: #00ff9d; border-radius: 50%; box-shadow: 0 0 10px #00ff9d; animation: pulse 1.5s infinite;">
+                            </div>
+                            <span style="font-size: 0.9rem; font-weight: 900; letter-spacing: 2px;">LIVE
+                                TRANSACTIONS</span>
+                        </div>
+                    </div>
+
+                    <div id="live-feed-container"
+                        style="flex: 1; overflow-y: auto; padding-right: 10px; display: flex; flex-direction: column; gap: 0.8rem; height: 180px;">
+                        <!-- JS populated -->
+                    </div>
+                </div>
+            </div>
+
+            <!-- Admin Logs -->
+            <div class="pro-card" style="padding: 2.5rem;">
+                <div class="chart-title" style="margin-bottom: 2rem;">
+                    <div style="display: flex; align-items: center; gap: 1rem;">
+                        <div style="width: 4px; height: 16px; background: var(--primary-red); border-radius: 2px;">
+                        </div>
+                        <span style="font-size: 1rem; font-weight: 900;">ADMIN LOGS</span>
+                    </div>
+                    <div id="security-warning-area"></div>
+                </div>
+                <div id="admin-log-list">
+                    <!-- Logs will be loaded here -->
+                    <div style="text-align: center; padding: 2rem; opacity: 0.3;">LOADING ADMIN LOGS...</div>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <!-- Chart.js and Data Init -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+    <script>
+        firebase.auth().onAuthStateChanged(async (user) => {
+            if (user) {
+                const isAdmin = await verifyAdminSession();
+                if (!isAdmin) { window.location.href = "index.html"; return; }
+                initDashboard();
+            } else {
+                window.location.href = "index.html";
+            }
+        });
+
+        // Constants
+        const P_ANDROID = 100000;
+        const P_PC = 150000;
+        const INDO_MONTHS = ["Januari", "Februari", "Maret", "April", "Mei", "Juni", "Juli", "Agustus", "September", "Oktober", "November", "Desember"];
+
+        // Formatter
+        const fmt = new Intl.NumberFormat('id-ID', {
+            style: 'currency',
+            currency: 'IDR',
+            minimumFractionDigits: 0
+        });
+
+
+
+        // ── Saldo Saat Ini Logic ──
+        async function loadSaldo() {
+            try {
+                const snap = await db.ref('settings/saldo_saat_ini').once('value');
+                const val = snap.val();
+                const saldoEl = document.getElementById('val-saldo');
+                if (saldoEl) saldoEl.innerText = fmt.format(val || 0);
+                const inp = document.getElementById('saldo-input');
+                if (inp) inp.value = val || 0;
+            } catch (e) { console.error('loadSaldo error:', e); }
+        }
+
+        window.toggleSaldoEdit = function () {
+            const area = document.getElementById('saldo-edit-area');
+            const btn = document.getElementById('saldo-edit-btn');
+            const isOpen = area.style.display === 'block';
+            area.style.display = isOpen ? 'none' : 'block';
+            btn.innerHTML = isOpen ? '<i class="ri-edit-line"></i> EDIT' : '<i class="ri-close-line"></i> TUTUP';
+        };
+
+
+
+        window.toggleSaldoEdit = function () {
+            const area = document.getElementById('saldo-edit-area');
+            const btn = document.getElementById('saldo-edit-btn');
+            if (area.style.display === 'none') {
+                area.style.display = 'block';
+                btn.innerHTML = '<i class="ri-close-line"></i> TUTUP';
+            } else {
+                area.style.display = 'none';
+                btn.innerHTML = '<i class="ri-edit-line"></i> EDIT';
+            }
+        };
+
+        window.cancelSaldoEdit = function () {
+            document.getElementById('saldo-edit-area').style.display = 'none';
+            document.getElementById('saldo-edit-btn').innerHTML = '<i class="ri-edit-line"></i> EDIT';
+        };
+
+        window.saveSaldo = async function () {
+            const val = parseInt(document.getElementById('saldo-input').value) || 0;
+            try {
+                await db.ref('settings/saldo_saat_ini').set(val);
+                document.getElementById('val-saldo').innerText = fmt.format(val);
+                window.cancelSaldoEdit();
+                // brief green flash
+                const card = document.getElementById('val-saldo');
+                card.style.color = '#00e676';
+                setTimeout(() => card.style.color = '', 1500);
+            } catch (e) {
+                alert('Gagal menyimpan saldo: ' + e.message);
+            }
+        };
+
+        // ── Base Revenue Edit ──
+        window.toggleBaseRevEdit = function () {
+            const area = document.getElementById('base-rev-edit-area');
+            const inp = document.getElementById('base-rev-input');
+            if (area.style.display === 'none') {
+                area.style.display = 'block';
+                inp.value = window.BASE_REVENUE || 22300000;
+            } else {
+                area.style.display = 'none';
+            }
+        };
+
+        window.cancelBaseRevEdit = function () {
+            document.getElementById('base-rev-edit-area').style.display = 'none';
+        };
+
+        window.saveBaseRev = async function () {
+            const val = parseInt(document.getElementById('base-rev-input').value) || 0;
+            try {
+                await db.ref('settings/base_revenue').set(val);
+                window.BASE_REVENUE = val;
+                localStorage.setItem('ksx_base_revenue', val);
+
+                // Force re-render with cached data
+                if (window.lastAndroidData && window.lastPCData) {
+                    updateAllDashboardUI(window.lastAndroidData, window.lastPCData, window.lastManualSaldo || 0);
+                }
+
+                window.cancelBaseRevEdit();
+                const card = document.getElementById('val-total-rev');
+                card.style.color = '#ffcc00';
+                setTimeout(() => card.style.color = '', 1500);
+            } catch (e) {
+                alert('Gagal menyimpan base revenue: ' + e.message);
+            }
+        };
+
+        // ── Real-time Listener Logic ──
+        function setupRealtimeListeners() {
+            // Listen for user changes
+            db.ref('users').on('value', async (userSnap) => {
+                const userData = userSnap.val() || {};
+
+                // Get Settings for Visual Reset
+                const setSnap = await db.ref('settings').once('value');
+                const settings = setSnap.val() || {};
+                const vizReset = settings.visual_reset ? new Date(settings.visual_reset) : new Date('2026-03-21T00:00:00Z');
+
+                // Manual Saldo base
+                const manualSaldo = settings.saldo_saat_ini || 0;
+
+                const now = new Date();
+                document.getElementById('current-date').innerText = `${now.getDate()} ${INDO_MONTHS[now.getMonth()]} ${now.getFullYear()}`;
+
+                let androidUsers = [];
+                let pcUsers = [];
+
+                // Re-implementation of organic data fetching for real-time
+                Object.keys(userData).forEach(key => {
+                    const u = userData[key];
+                    if (key !== 'android' && key !== 'pc' && typeof u === 'object' && u.key && !u.isDev) {
+                        if (u.lastPayment && new Date(u.lastPayment) >= vizReset) {
+                            const cat = u.category || 'android';
+                            if (cat === 'android') androidUsers.push({ ...u, platform: 'android', username: key });
+                            else if (cat === 'pc') pcUsers.push({ ...u, platform: 'pc', username: key });
+                        }
+                    }
+                });
+
+                // Check categorized fallback
+                ['android', 'pc'].forEach(cat => {
+                    if (userData[cat]) {
+                        Object.keys(userData[cat]).forEach(uname => {
+                            const u = userData[cat][uname];
+                            // Also check the root object to see if this user is a Dev
+                            const rootUserMatch = Object.keys(userData).find(rootKey => rootKey.toLowerCase() === uname.toLowerCase());
+                            const isRootDev = rootUserMatch ? !!userData[rootUserMatch].isDev : false;
+
+                            if (!u.isDev && !isRootDev && u.lastPayment && new Date(u.lastPayment) >= vizReset) {
+                                // check for dupe in root (case-insensitive)
+                                const unameLower = uname.toLowerCase();
+                                const isDup = androidUsers.find(x => x.username.toLowerCase() === unameLower) ||
+                                    pcUsers.find(x => x.username.toLowerCase() === unameLower);
+
+                                if (!isDup) {
+                                    if (cat === 'android') androidUsers.push({ ...u, platform: 'android', username: uname });
+                                    else pcUsers.push({ ...u, platform: 'pc', username: uname });
+                                }
+                            }
+                        });
+                    }
+                });
+
+                updateAllDashboardUI(androidUsers, pcUsers, manualSaldo);
+            });
+
+            // Listen for Saldo Setting changes
+            db.ref('settings/saldo_saat_ini').on('value', (snap) => {
+                const val = snap.val() || 0;
+                document.getElementById('saldo-input').value = val;
+                // UI will be updated by the main users listener too
+            });
+        }
+
+        async function updateAllDashboardUI(androidUsers, pcUsers, manualSaldo) {
+            try {
+                // Store global cache for mode switching
+                lastAndroidData = androidUsers; lastPCData = pcUsers; lastManualSaldo = manualSaldo;
+                const now = new Date();
+                const totalAndro = androidUsers.length;
+                const totalPC = pcUsers.length;
+
+                const revAndro = totalAndro * P_ANDROID;
+                const revPC = totalPC * P_PC;
+                const revTodayBase = 0; // organic only
+
+                const allBuyers = [...androidUsers, ...pcUsers];
+                let todayRev = 0;
+                let todayCount = 0;
+                let monthRev = 0;
+                let monthCount = 0;
+
+                let yesterdayRev = 0;
+                let lastMonthRev = 0;
+
+                const WIB_OFFSET = 7 * 60; // menit
+                const toWIB = (date) => new Date(date.getTime() + (WIB_OFFSET - (-date.getTimezoneOffset())) * 60000);
+                const nowWIB = toWIB(now);
+                const todayStr = `${nowWIB.getFullYear()}-${nowWIB.getMonth()}-${nowWIB.getDate()}`;
+                const curMonth = nowWIB.getMonth();
+                const curYear = nowWIB.getFullYear();
+
+                const yesterday = new Date(nowWIB.getTime() - 24 * 60 * 60 * 1000);
+                const yesStr = `${yesterday.getFullYear()}-${yesterday.getMonth()}-${yesterday.getDate()}`;
+
+                let lastMonthM = curMonth - 1;
+                let lastMonthY = curYear;
+                if (lastMonthM < 0) { lastMonthM = 11; lastMonthY--; }
+
+                allBuyers.forEach(u => {
+                    if (u.lastPayment) {
+                        const d = new Date(u.lastPayment);
+                        const dWIB = toWIB(d);
+                        const val = (u.platform === 'android' ? P_ANDROID : P_PC);
+                        const dStr = `${dWIB.getFullYear()}-${dWIB.getMonth()}-${dWIB.getDate()}`;
+
+                        if (dStr === todayStr) {
+                            todayRev += val;
+                            todayCount++;
+                        }
+                        if (dStr === yesStr) {
+                            yesterdayRev += val;
+                        }
+
+                        if (dWIB.getMonth() === curMonth && dWIB.getFullYear() === curYear) {
+                            monthRev += val;
+                            monthCount++;
+                        }
+                        if (dWIB.getMonth() === lastMonthM && dWIB.getFullYear() === lastMonthY) {
+                            lastMonthRev += val;
+                        }
+                    }
+                });
+
+                const revTotal = (window.BASE_REVENUE || 22300000) + (totalAndro * P_ANDROID) + (totalPC * P_PC);
+                window.CURRENT_TOTAL_REVENUE = revTotal;
+
+                const finalSaldo = manualSaldo + todayRev;
+
+                // Update UI Elements
+                document.getElementById('val-today-rev-main').innerText = fmt.format(todayRev);
+                if (document.getElementById('stat-today-rev')) document.getElementById('stat-today-rev').innerText = fmt.format(todayRev);
+                document.getElementById('label-today-count').innerText = `${todayCount} Active Modules`;
+
+                // Fixed: Month Rev Update
+                if (document.getElementById('val-month-rev')) document.getElementById('val-month-rev').innerText = fmt.format(monthRev);
+                if (document.getElementById('label-month-count')) document.getElementById('label-month-count').innerText = `${monthCount} Active Modules`;
+                if (document.getElementById('stat-month-buyers')) document.getElementById('stat-month-buyers').innerText = monthCount;
+
+                document.getElementById('val-total-rev').innerText = fmt.format(revTotal);
+                document.getElementById('val-saldo').innerText = fmt.format(finalSaldo);
+
+                document.getElementById('val-andro-count').innerText = totalAndro;
+                document.getElementById('val-pc-count').innerText = totalPC;
+
+                // Units
+                const totals = await KSXData.getTotalUsers();
+                document.getElementById('val-andro-units').innerText = totals.androidUnits || 0;
+                document.getElementById('val-pc-units').innerText = totals.pcUnits || 0;
+
+                // Update Badges & Cards
+                const updateBadge = (id, cur, prev) => {
+                    const b = document.getElementById(id);
+                    if (!b) return;
+                    if (prev === 0) {
+                        if (cur > 0) { b.innerText = "UP 100%"; b.style.color = '#00ff9d'; b.style.background = 'rgba(0,255,157,0.1)'; b.style.display = 'inline-block'; }
+                        else { b.style.display = 'none'; }
+                        return;
+                    }
+                    const diff = (cur - prev) / prev * 100;
+                    b.style.display = 'inline-block';
+                    if (diff >= 0) {
+                        b.innerText = `+${diff.toFixed(1)}% 📈`;
+                        b.style.color = '#00ff9d'; b.style.background = 'rgba(0,255,157,0.1)';
+                    } else {
+                        b.innerText = `${diff.toFixed(1)}% 📉`;
+                        b.style.color = '#ff3333'; b.style.background = 'rgba(255,51,51,0.1)';
+                    }
+                };
+                updateBadge('growth-today', todayRev, yesterdayRev);
+                updateBadge('growth-month', monthRev, lastMonthRev);
+
+                const targetGoal = 50000000;
+                document.getElementById('target-achieved-val').innerText = fmt.format(monthRev);
+                let pct = (monthRev / targetGoal) * 100;
+                if (pct > 100) pct = 100;
+                document.getElementById('target-percent-val').innerText = pct.toFixed(1) + '%';
+                setTimeout(() => { if (document.getElementById('target-progress-bar')) document.getElementById('target-progress-bar').style.width = pct + '%'; }, 300);
+
+                const feed = document.getElementById('live-feed-container');
+                if (feed) {
+                    const sorted = [...allBuyers].filter(x => x.lastPayment).sort((a, b) => new Date(b.lastPayment) - new Date(a.lastPayment)).slice(0, 15);
+                    feed.innerHTML = sorted.map(u => {
+                        const d = new Date(u.lastPayment);
+                        const isToday = (new Date().toDateString() === d.toDateString());
+                        const timeStr = isToday ? `${("0" + d.getHours()).slice(-2)}:${("0" + d.getMinutes()).slice(-2)}` : `${d.getDate()}/${d.getMonth() + 1}`;
+                        const v = u.platform === 'android' ? 100 : 150;
+                        const icn = u.platform === 'android' ? '<i class="ri-android-line" style="color:#00e676;"></i>' : '<i class="ri-computer-line" style="color:#00f7ff;"></i>';
+                        return `
+                            <div style="background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.05); padding: 0.6rem 1rem; border-radius: 8px; display: flex; justify-content: space-between; align-items: center; transition: 0.3s;" onmouseover="this.style.background='rgba(255,255,255,0.08)'" onmouseout="this.style.background='rgba(255,255,255,0.03)'">
+                                <div style="display: flex; align-items: center; gap: 0.8rem;">
+                                    <div style="font-size: 1.2rem; background: rgba(0,0,0,0.3); padding: 5px; border-radius: 6px;">${icn}</div>
+                                    <div style="display: flex; flex-direction: column;">
+                                        <span style="font-family: 'Space Grotesk'; font-weight: 700; font-size: 0.75rem;">${u.username}</span>
+                                        <span style="font-family: 'Orbitron'; font-size: 0.55rem; color: rgba(255,255,255,0.4);">${timeStr}</span>
+                                    </div>
+                                </div>
+                                <div style="font-family: 'Rajdhani'; font-weight: 700; color: #fff; font-size: 0.85rem;">Rp ${v}K</div>
+                            </div>
+                        `;
+                    }).join('');
+                }
+
+                // Charts
+                renderSimpleCandleChart(allBuyers);
+                renderBuyerChart(allBuyers, 'daily');
+
+
+                // Buyers stats
+                document.getElementById('stat-today-buyers').innerText = todayCount;
+                document.getElementById('stat-total-buyers').innerText = allBuyers.length;
+
+            } catch (e) { console.error("Update UI error:", e); }
+        }
+
+        async function initDashboard() {
+            try {
+                try { await window.syncVisualReset(); } catch (e) { console.error("syncVisualReset error:", e); }
+                setupRealtimeListeners();
+            } catch (e) {
+                console.error("Dashboard failed catch-all", e);
+                alert("CRITICAL ERROR: Failed to synchronize with database clusters.\nDetails: " + (e.stack || e.message));
+            }
+        }
+
+        window.ksxMarketType = 'area'; // Default to area
+        window.toggleChartType = function () {
+            window.ksxMarketType = window.ksxMarketType === 'candle' ? 'area' : 'candle';
+            const btn = document.getElementById('chart-mode-btn');
+            if (window.ksxMarketType === 'candle') {
+                btn.innerHTML = '<i class="ri-bar-chart-2-line"></i> CANDLE MODE';
+                btn.style.color = '#ffcc00';
+                btn.style.background = 'rgba(255,204,0,0.1)';
+                btn.style.borderColor = 'rgba(255,204,0,0.3)';
+            } else {
+                btn.innerHTML = '<i class="ri-line-chart-line"></i> AREA MODE';
+                btn.style.color = '#00ff9d';
+                btn.style.background = 'rgba(0,255,157,0.1)';
+                btn.style.borderColor = 'rgba(0,255,157,0.3)';
+            }
+            if (window._allBuyersCache) renderSimpleCandleChart(window._allBuyersCache);
+        };
+
+        window.ksxMarketZoom = window.ksxMarketZoom || 30; // 30 days default
+        window.zoomKSXChart = function (dir) {
+            if (dir === 'far') {
+                window.ksxMarketZoom = Math.min(180, window.ksxMarketZoom + 10);
+            } else {
+                window.ksxMarketZoom = Math.max(7, window.ksxMarketZoom - 10);
+            }
+            if (window._allBuyersCache) renderSimpleCandleChart(window._allBuyersCache);
+        };
+
+        window.toggleFullscreenV2 = function () {
+            const card = document.getElementById('market-stats-card-v2');
+            const icon = document.getElementById('fs-btn-v2');
+            const wrapper = document.getElementById('wrapper-chart-v2');
+            if (card.classList.contains('pro-card-fullscreen')) {
+                card.classList.remove('pro-card-fullscreen');
+                icon.className = 'ri-fullscreen-line';
+                document.body.style.overflow = '';
+                wrapper.style.height = '450px';
+            } else {
+                card.classList.add('pro-card-fullscreen');
+                icon.className = 'ri-fullscreen-exit-line';
+                document.body.style.overflow = 'hidden';
+                wrapper.style.height = 'calc(100vh - 120px)';
+            }
+            setTimeout(() => { if (window._allBuyersCache) renderSimpleCandleChart(window._allBuyersCache); }, 300);
+        };
+
+        let activeTool2 = 'crosshair';
+        let drawings2 = [];
+        let currentDraw2 = null;
+        let isDrawing2 = false;
+
+        window.setActiveTool2 = function (tool) {
+            activeTool2 = tool;
+            document.querySelectorAll('.tb-tool').forEach(i => i.style.color = 'rgba(255, 255, 255, 0.3)');
+            const el = document.getElementById('tool2-' + tool);
+            if (el) el.style.color = 'var(--accent-cyan)';
+
+            const overlay = document.getElementById('overlayCanvas');
+            if (overlay) overlay.style.cursor = tool === 'crosshair' ? 'crosshair' : 'crosshair';
+        };
+
+        window.clearDrawings2 = function () {
+            drawings2 = [];
+            if (window._allBuyersCache) renderSimpleCandleChart(window._allBuyersCache);
+        };
+
+        window.handleOverlayMouseDown = function (e) {
+            const rect = e.target.getBoundingClientRect();
+            const x = e.clientX - rect.left;
+            const y = e.clientY - rect.top;
+
+            if (activeTool2 === 'crosshair') return;
+
+            if (activeTool2 === 'text') {
+                const t = prompt("Masukkan Teks:");
+                if (t) {
+                    drawings2.push({ tool: 'text', text: t, x, y, color: '#fff' });
+                    renderSimpleCandleChart(window._allBuyersCache);
+                }
+                return;
+            }
+
+            isDrawing2 = true;
+            currentDraw2 = { tool: activeTool2, points: [{ x, y }], color: '#fff' };
+        };
+
+        window.handleOverlayMouseMove = function (e) {
+            const rect = e.target.getBoundingClientRect();
+            const x = e.clientX - rect.left;
+            const y = e.clientY - rect.top;
+
+            // Optional hover tooltips
+            if (activeTool2 === 'crosshair') {
+                const underCanvas = document.getElementById('simpleCandleChart');
+                if (underCanvas && underCanvas.onmousemove) underCanvas.onmousemove(e);
+            } else {
+                const tooltip = document.getElementById('candle-tooltip');
+                if (tooltip) tooltip.style.display = 'none';
+            }
+
+            if (isDrawing2 && currentDraw2) {
+                if (activeTool2 === 'brush') {
+                    currentDraw2.points.push({ x, y });
+                } else {
+                    if (currentDraw2.points.length > 1) {
+                        currentDraw2.points[1] = { x, y };
+                    } else {
+                        currentDraw2.points.push({ x, y });
+                    }
+                }
+                if (window._allBuyersCache) renderSimpleCandleChart(window._allBuyersCache, x, y);
+            } else if (activeTool2 === 'crosshair') {
+                if (window._allBuyersCache) renderSimpleCandleChart(window._allBuyersCache, x, y);
+            }
+        };
+
+        window.handleOverlayMouseUp = function (e) {
+            if (isDrawing2 && currentDraw2) {
+                drawings2.push(currentDraw2);
+                currentDraw2 = null;
+                isDrawing2 = false;
+            }
+            if (window._allBuyersCache) renderSimpleCandleChart(window._allBuyersCache);
+        };
+
+        window.handleOverlayMouseLeave = function (e) {
+            if (isDrawing2 && currentDraw2) {
+                drawings2.push(currentDraw2);
+                currentDraw2 = null;
+                isDrawing2 = false;
+            }
+            const tooltip = document.getElementById('candle-tooltip');
+            if (tooltip) tooltip.style.display = 'none';
+            if (window._allBuyersCache) renderSimpleCandleChart(window._allBuyersCache);
+        };
+
+        function renderSimpleCandleChart(allBuyers, mx, my) {
+            window._allBuyersCache = allBuyers;
+            const canvas = document.getElementById('simpleCandleChart');
+            const overlay = document.getElementById('overlayCanvas');
+            if (!canvas || !overlay) return;
+            const ctx = canvas.getContext('2d');
+            const octx = overlay.getContext('2d');
+            const tooltip = document.getElementById('candle-tooltip');
+
+            const container = canvas.parentElement;
+            canvas.width = container.clientWidth;
+            canvas.height = container.clientHeight;
+            overlay.width = canvas.width;
+            overlay.height = canvas.height;
+
+            const W = canvas.width, H = canvas.height;
+            const PAD = { top: 30, right: 30, bottom: 40, left: 70 };
+            const chartW = W - PAD.left - PAD.right;
+            const chartH = H - PAD.top - PAD.bottom;
+            const now = new Date();
+
+            // Gunakan WIB (UTC+7)
+            const WIB_OFFSET = 7 * 60; // menit
+            const toWIB = (date) => new Date(date.getTime() + (WIB_OFFSET - (-date.getTimezoneOffset())) * 60000);
+
+            // Data duration based on zoom
+            const P_ANDROID = 100000;
+            const P_PC = 150000;
+            const days = window.ksxMarketZoom;
+            const dailyData = [];
+
+            for (let i = days - 1; i >= 0; i--) {
+                const day = new Date(now.getTime() - (i * 24 * 60 * 60 * 1000));
+                const dWIB = toWIB(day);
+                const dayStr = `${dWIB.getFullYear()}-${dWIB.getMonth()}-${dWIB.getDate()}`;
+
+                let revenue = 0;
+                allBuyers.forEach(u => {
+                    if (u.lastPayment) {
+                        const paidD = new Date(u.lastPayment);
+                        const paidWIB = toWIB(paidD);
+                        const paidStr = `${paidWIB.getFullYear()}-${paidWIB.getMonth()}-${paidWIB.getDate()}`;
+                        if (paidStr === dayStr) {
+                            revenue += (u.platform === 'android' ? P_ANDROID : P_PC);
+                        }
+                    }
+                });
+
+                dailyData.push({ date: dWIB, revenue });
+            }
+
+            // Construct candles
+            const candles = [];
+            let lastRev = dailyData[0].revenue || (100000 * Math.random());
+
+            dailyData.forEach((d, i) => {
+                const open = lastRev;
+                const close = d.revenue;
+                // Add tiny wick logic for visual appeal
+                const wickRange = Math.max(open, close, 100000) * 0.05;
+                const high = Math.max(open, close) + wickRange * Math.random();
+                const low = Math.max(0, Math.min(open, close) - wickRange * Math.random());
+
+                candles.push({ open, high, low, close, date: d.date, rawRev: d.revenue });
+                lastRev = close;
+            });
+
+            const allVals = candles.flatMap(c => [c.high, c.low, c.open, c.close]);
+            // Create a small helper to convert Value to Y
+            let minVal = 0;
+            let maxVal = Math.max(...allVals) * 1.1;
+            if (maxVal < 100000) maxVal = 100000;
+            const range = maxVal - minVal;
+            const toY = v => PAD.top + chartH - ((v - minVal) / range) * chartH;
+
+            ctx.clearRect(0, 0, W, H);
+
+            // Grid & Y-Axis Labels
+            ctx.strokeStyle = 'rgba(255,255,255,0.04)';
+            ctx.lineWidth = 1;
+            for (let i = 0; i <= 5; i++) {
+                const y = PAD.top + (chartH / 5) * i;
+                ctx.beginPath(); ctx.moveTo(PAD.left, y); ctx.lineTo(W - PAD.right, y); ctx.stroke();
+                const val = maxVal - (range / 5) * i;
+                ctx.fillStyle = 'rgba(255,255,255,0.3)';
+                ctx.font = '10px Rajdhani, sans-serif';
+                ctx.textAlign = 'right';
+                const tag = val >= 1e6 ? (val / 1e6).toFixed(1) + 'M' : (val / 1e3).toFixed(0) + 'K';
+                ctx.fillText(tag, PAD.left - 6, y + 4);
+            }
+
+            const gap = chartW / candles.length;
+            const candleW = Math.max(3, gap * 0.6);
+
+            // Draw Chart 
+            if (window.ksxMarketType === 'candle') {
+                candles.forEach((c, i) => {
+                    const x = PAD.left + i * gap + gap / 2;
+                    const isGreen = c.close >= c.open;
+                    const color = isGreen ? '#00ff9d' : '#ff3333';
+
+                    ctx.strokeStyle = color;
+                    ctx.lineWidth = 1.5;
+                    ctx.beginPath();
+                    ctx.moveTo(x, toY(c.high));
+                    ctx.lineTo(x, toY(c.low));
+                    ctx.stroke();
+
+                    const bodyTop = toY(Math.max(c.open, c.close));
+                    const bodyH = Math.max(2, toY(Math.min(c.open, c.close)) - bodyTop);
+
+                    ctx.fillStyle = color;
+                    ctx.fillRect(x - candleW / 2, bodyTop, candleW, bodyH);
+                });
+            } else {
+                // AREA CHART MODE
+                ctx.beginPath();
+                ctx.moveTo(PAD.left + gap / 2, toY(candles[0].close));
+                candles.forEach((c, i) => {
+                    const x = PAD.left + i * gap + gap / 2;
+                    ctx.lineTo(x, toY(c.close));
+                });
+
+                ctx.strokeStyle = '#00e676';
+                ctx.lineWidth = 2;
+                ctx.stroke();
+
+                // Fill gradient
+                const lastX = PAD.left + (candles.length - 1) * gap + gap / 2;
+                ctx.lineTo(lastX, PAD.top + chartH);
+                ctx.lineTo(PAD.left + gap / 2, PAD.top + chartH);
+                ctx.closePath();
+
+                const grad = ctx.createLinearGradient(0, PAD.top, 0, PAD.top + chartH);
+                grad.addColorStop(0, 'rgba(0, 230, 118, 0.4)');
+                grad.addColorStop(1, 'rgba(0, 230, 118, 0.0)');
+                ctx.fillStyle = grad;
+                ctx.fill();
+
+                // Dotted line at current value (like the screenshot)
+                const yNow = toY(candles[candles.length - 1].close);
+                ctx.beginPath();
+                ctx.setLineDash([2, 4]);
+                ctx.strokeStyle = 'rgba(255,255,255,0.5)';
+                ctx.moveTo(PAD.left, yNow);
+                ctx.lineTo(W - PAD.right, yNow);
+                ctx.stroke();
+                ctx.setLineDash([]);
+            }
+
+            // X-Axis Labels
+            const labelGap = Math.ceil(candles.length / 8);
+            ctx.fillStyle = 'rgba(255, 255, 255, 0.4)';
+            ctx.font = '700 9px "Space Grotesk"';
+            ctx.textAlign = 'center';
+
+            candles.forEach((c, i) => {
+                if (i % labelGap === 0 || i === candles.length - 1) {
+                    const x = PAD.left + i * gap + gap / 2;
+                    const months = ["Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Ago", "Sep", "Okt", "Nov", "Des"];
+                    const label = `${c.date.getDate()} ${months[c.date.getMonth()]}`;
+
+                    ctx.strokeStyle = 'rgba(255, 255, 255, 0.1)';
+                    ctx.beginPath(); ctx.moveTo(x, H - 25); ctx.lineTo(x, H - 20); ctx.stroke();
+                    ctx.fillText(label, x, H - 8);
+                }
+            });
+
+            // Interactive Tooltip
+            canvas.onmousemove = (e) => {
+                const rect = canvas.getBoundingClientRect();
+                const mx = e.clientX - rect.left;
+
+                if (mx < PAD.left || mx > W - PAD.right) {
+                    tooltip.style.display = 'none';
+                    return;
+                }
+
+                const i = Math.floor((mx - PAD.left) / gap);
+                if (i >= 0 && i < candles.length) {
+                    const c = candles[i];
+                    const months = ["Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Ago", "Sep", "Okt", "Nov", "Des"];
+                    const dateStr = `${c.date.getDate()} ${months[c.date.getMonth()]}`;
+
+                    tooltip.innerHTML = `
+                        <div style="font-weight: 800; color: #fff; margin-bottom: 5px;">${dateStr}</div>
+                        <div style="color: ${c.close >= c.open ? '#00ff9d' : '#ff3333'}">
+                            Pemasukan: Rp ${c.rawRev.toLocaleString('id-ID')}
+                        </div>
+                    `;
+                    tooltip.style.display = 'block';
+                    tooltip.style.left = (e.clientX - rect.left + 15) + 'px';
+                    tooltip.style.top = (e.clientY - rect.top - 30) + 'px';
+                }
+            };
+
+            canvas.onwheel = (e) => {
+                e.preventDefault();
+                if (e.deltaY > 0) {
+                    window.zoomKSXChart('far');
+                } else {
+                    window.zoomKSXChart('near');
+                }
+            };
+
+            // ---------------- OVERLAY DRAWINGS ----------------
+            octx.clearRect(0, 0, W, H);
+
+            const allDraws = drawings2.concat(currentDraw2 ? [currentDraw2] : []);
+            allDraws.forEach(d => {
+                if (d.tool === 'text') {
+                    octx.fillStyle = d.color; octx.font = '14px Space Grotesk';
+                    octx.fillText(d.text, d.x, d.y);
+                    return;
+                }
+                if (!d.points || d.points.length < 1) return;
+
+                if (d.tool === 'brush') {
+                    octx.strokeStyle = '#3b82f6'; octx.lineWidth = 2;
+                    octx.beginPath();
+                    octx.moveTo(d.points[0].x, d.points[0].y);
+                    d.points.forEach(p => octx.lineTo(p.x, p.y));
+                    octx.stroke();
+                } else if (d.tool === 'trendline') {
+                    if (d.points[1]) {
+                        octx.strokeStyle = '#fff'; octx.lineWidth = 2;
+                        octx.beginPath(); octx.moveTo(d.points[0].x, d.points[0].y);
+                        octx.lineTo(d.points[1].x, d.points[1].y); octx.stroke();
+                    }
+                } else if (d.tool === 'measure') {
+                    if (d.points[1]) {
+                        octx.strokeStyle = 'rgba(255, 255, 255, 0.5)'; octx.lineWidth = 2; octx.setLineDash([5, 5]);
+                        octx.beginPath(); octx.moveTo(d.points[0].x, d.points[0].y);
+                        octx.lineTo(d.points[1].x, d.points[1].y); octx.stroke(); octx.setLineDash([]);
+
+                        // calc price difference roughly
+                        const heightDiffPx = Math.abs(d.points[0].y - d.points[1].y);
+                        const moneyVal = Math.round(heightDiffPx / chartH * range);
+
+                        octx.fillStyle = '#ffcc00'; octx.font = '12px Space Grotesk';
+                        octx.fillText(`Diff: Rp ${moneyVal.toLocaleString('id-ID')}`, d.points[1].x + 10, d.points[1].y - 10);
+                    }
+                } else if (d.tool === 'fibo') {
+                    if (d.points[1]) {
+                        const p1 = d.points[0], p2 = d.points[1];
+
+                        octx.strokeStyle = 'rgba(255,255,255,0.4)'; octx.lineWidth = 1; octx.setLineDash([4, 4]);
+                        octx.beginPath(); octx.moveTo(p1.x, p1.y); octx.lineTo(p2.x, p2.y); octx.stroke(); octx.setLineDash([]);
+
+                        const levels = [
+                            { pct: 0, color: 'rgba(169,169,169,0.7)' },
+                            { pct: 0.236, color: 'rgba(244,67,54,0.7)' },
+                            { pct: 0.382, color: 'rgba(139,195,74,0.7)' },
+                            { pct: 0.5, color: 'rgba(76,175,80,0.7)' },
+                            { pct: 0.618, color: 'rgba(0,188,212,0.7)' },
+                            { pct: 0.786, color: 'rgba(255,152,0,0.7)' },
+                            { pct: 1.0, color: 'rgba(33,150,243,0.7)' }
+                        ];
+
+                        const minX = PAD.left;
+                        const maxX = W - PAD.right;
+                        const dy = p2.y - p1.y;
+
+                        levels.forEach(lv => {
+                            const ly = p1.y + dy * lv.pct;
+                            octx.strokeStyle = lv.color;
+                            octx.lineWidth = 1.5;
+                            octx.beginPath(); octx.moveTo(minX, ly); octx.lineTo(maxX, ly); octx.stroke();
+
+                            octx.fillStyle = lv.color.replace('0.7', '0.15');
+                            if (lv.pct > 0) {
+                                const prevIdx = levels.indexOf(lv) - 1;
+                                if (prevIdx >= 0) {
+                                    const prevLv = levels[prevIdx];
+                                    const py = p1.y + dy * prevLv.pct;
+                                    octx.fillRect(minX, Math.min(py, ly), maxX - minX, Math.abs(ly - py));
+                                }
+                            }
+                            octx.fillStyle = '#fff'; octx.font = '10px Space Grotesk';
+                            // Hitung level price untuk fibo scale
+                            const pxDist = (PAD.top + chartH - ly);
+                            const valLv = minVal + (pxDist / chartH) * range;
+                            octx.fillText(`FIBO ${lv.pct} - Rp${(valLv / 1e3).toFixed(0)}K`, minX + 5, ly - 3);
+                        });
+                    }
+                }
+            });
+
+            // Crosshair overlay lines
+            if (activeTool2 === 'crosshair' && mx !== undefined && my !== undefined) {
+                if (mx >= PAD.left && mx <= W - PAD.right && my >= PAD.top && my <= H - PAD.bottom) {
+                    octx.strokeStyle = 'rgba(255, 255, 255, 0.4)';
+                    octx.lineWidth = 1; octx.setLineDash([4, 4]);
+
+                    octx.beginPath(); octx.moveTo(mx, PAD.top); octx.lineTo(mx, H - PAD.bottom); octx.stroke();
+                    octx.beginPath(); octx.moveTo(PAD.left, my); octx.lineTo(W - PAD.right, my); octx.stroke();
+                    octx.setLineDash([]);
+
+                    // Harga real time yg disorot crosshair
+                    const pxDist = (PAD.top + chartH - my);
+                    const hoveringVal = minVal + (pxDist / chartH) * range;
+
+                    octx.fillStyle = '#ffcc00';
+                    octx.fillRect(W - PAD.right, my - 10, PAD.right, 20);
+                    octx.fillStyle = '#000'; octx.font = 'bold 9px Space Grotesk'; octx.textAlign = 'left';
+                    octx.fillText((hoveringVal >= 1e6 ? (hoveringVal / 1e6).toFixed(1) + 'M' : (hoveringVal / 1e3).toFixed(0) + 'K'), W - PAD.right + 4, my + 3);
+                }
+            }
+        }
+
+        let buyerChartInst = null;
+        function renderBuyerChart(allBuyers, mode) {
+            if (buyerChartInst) { buyerChartInst.destroy(); buyerChartInst = null; }
+
+            const canvas = document.getElementById('buyerChart');
+            const now = new Date();
+
+            // Clean up custom candlestick listeners if any
+            if (canvas._hoverListener) {
+                canvas.removeEventListener('mousemove', canvas._hoverListener);
+                canvas.removeEventListener('mouseleave', canvas._leaveListener);
+                canvas._hoverListener = null;
+                canvas._leaveListener = null;
+            }
+            const oldTooltip = document.getElementById('chart-tooltip');
+            if (oldTooltip) oldTooltip.style.display = 'none';
+
+            let labels = [], data = [];
+
+            if (mode === 'daily') {
+                for (let d = 13; d >= 0; d--) {
+                    const day = new Date(now);
+                    day.setDate(now.getDate() - d);
+                    const dayStr = day.toDateString();
+                    const count = allBuyers.filter(u => u.lastPayment && new Date(u.lastPayment).toDateString() === dayStr).length;
+                    labels.push(`${day.getDate()}/${day.getMonth() + 1}`);
+                    data.push(count);
+                }
+            } else {
+                const numMonths = now.getMonth() + 1;
+                const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
+                for (let m = 0; m < numMonths; m++) {
+                    const count = allBuyers.filter(u => {
+                        if (!u.lastPayment) return false;
+                        const d = new Date(u.lastPayment);
+                        return d.getMonth() === m && d.getFullYear() === now.getFullYear();
+                    }).length;
+                    labels.push(MONTHS[m]);
+                    data.push(count);
+                }
+            }
+
+            const ctx = canvas.getContext('2d');
+            buyerChartInst = new Chart(ctx, {
+                type: 'bar',
+                data: {
+                    labels: labels,
+                    datasets: [{
+                        label: 'Total Pembeli',
+                        data: data,
+                        backgroundColor: '#ffcc00',
+                        borderRadius: 4,
+                        barThickness: mode === 'daily' ? 12 : 24
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: { display: false },
+                        tooltip: {
+                            backgroundColor: 'rgba(10,10,15,0.9)',
+                            titleFont: { family: 'Rajdhani', size: 13 },
+                            bodyFont: { family: 'Orbitron', size: 12 },
+                            padding: 10,
+                            borderColor: 'rgba(255,255,255,0.1)',
+                            borderWidth: 1
+                        }
+                    },
+                    scales: {
+                        y: {
+                            beginAtZero: true,
+                            grid: { color: 'rgba(255,255,255,0.05)' },
+                            ticks: { color: 'rgba(255,255,255,0.5)', font: { family: 'Rajdhani', size: 10 }, stepSize: 1 }
+                        },
+                        x: {
+                            grid: { display: false },
+                            ticks: { color: 'rgba(255,255,255,0.5)', font: { family: 'Rajdhani', size: 10 } }
+                        }
+                    }
+                }
+            });
+        }
+
+        function switchBuyerView(mode) {
+            const daily = document.getElementById('btn-view-daily');
+            const monthly = document.getElementById('btn-view-monthly');
+            const active = 'border:1px solid rgba(255,204,0,0.3); background:rgba(255,204,0,0.15); color:#ffcc00;';
+            const inactive = 'border:1px solid rgba(255,255,255,0.1); background:rgba(255,255,255,0.04); color:rgba(255,255,255,0.4);';
+            daily.style.cssText = 'font-family:Orbitron; font-size:0.6rem; padding:0.3rem 0.9rem; border-radius:10px; cursor:pointer; ' + (mode === 'daily' ? active : inactive);
+            monthly.style.cssText = 'font-family:Orbitron; font-size:0.6rem; padding:0.3rem 0.9rem; border-radius:10px; cursor:pointer; ' + (mode === 'monthly' ? active : inactive);
+            if (window._allBuyers) renderBuyerChart(window._allBuyers, mode);
+        }
+
+
+
+        function logout() {
+            auth.signOut().then(() => window.location.href = "index.html");
+        }
+
+        let resetCountdown = null;
+        function startResetCountdown() {
+            const overlay = document.getElementById('ksx-modal-overlay');
+            const desc = document.getElementById('ksx-modal-desc');
+            const confirmBtn = overlay.querySelector('.btn-modal-confirm');
+            const cancelBtn = overlay.querySelector('.btn-modal-cancel');
+            const pinContainer = document.getElementById('modal-pin-section');
+            const pinInput = document.getElementById('reset-pin-input');
+
+            desc.innerHTML = "ANDA YAKIN INGIN MERISET STATISTIK USER & DANA?";
+            cancelBtn.innerText = "TIDAK";
+            confirmBtn.innerText = "RESET (8s)";
+            confirmBtn.disabled = true;
+            confirmBtn.style.opacity = "0.5";
+            confirmBtn.style.cursor = "not-allowed";
+            confirmBtn.style.background = "var(--primary-red)";
+
+            // Hide PIN section initially
+            if (pinContainer) pinContainer.style.display = 'none';
+            if (pinInput) pinInput.value = '';
+
+            overlay.style.display = 'flex';
+
+            if (resetCountdown) clearInterval(resetCountdown);
+
+            let timeLeft = 8;
+            resetCountdown = setInterval(() => {
+                timeLeft--;
+                if (timeLeft > 0) {
+                    confirmBtn.innerText = `RESET (${timeLeft}s)`;
+                } else {
+                    clearInterval(resetCountdown);
+                    confirmBtn.innerText = "RESET STATS";
+                    confirmBtn.disabled = false;
+                    confirmBtn.style.opacity = "1";
+                    confirmBtn.style.cursor = "pointer";
+
+                    // Show PIN input after countdown
+                    if (pinContainer) pinContainer.style.display = 'block';
+                    if (pinInput) pinInput.focus();
+
+                    confirmBtn.onclick = async () => {
+                        const user = firebase.auth().currentUser;
+                        if (!user) {
+                            alert("AKSES DITOLAK: Sesi berakhir, silakan login kembali.");
+                            window.location.href = "index.html";
+                            return;
+                        }
+
+                        const password = pinInput.value;
+                        if (!password) {
+                            alert("Masukkan password admin!");
+                            return;
+                        }
+
+                        try {
+                            confirmBtn.disabled = true;
+                            confirmBtn.innerText = "VERIFYING...";
+
+                            // Re-authenticate user
+                            const credential = firebase.auth.EmailAuthProvider.credential(user.email, password);
+                            await user.reauthenticateWithCredential(credential);
+
+                            // Proceed with reset
+                            await performPermanentReset();
+                            handleModal(false);
+                        } catch (err) {
+                            alert("PASSWORD SALAH atau GAGAL VERIFIKASI!");
+                            console.error(err);
+                            pinInput.value = '';
+                            pinInput.focus();
+                        } finally {
+                            confirmBtn.disabled = false;
+                            confirmBtn.innerText = "RESET STATS";
+                        }
+                    };
+                }
+            }, 1000);
+
+            cancelBtn.onclick = () => {
+                clearInterval(resetCountdown);
+                handleModal(false);
+            };
+        }
+
+        async function performPermanentReset() {
+            await KSXData.setVisualReset(window.CURRENT_TOTAL_REVENUE);
+            location.reload();
+        }
+
+        function handleModal(open) {
+            document.getElementById('ksx-modal-overlay').style.display = open ? 'flex' : 'none';
+        }
+
+        // Update Reset Status Indicator
+        if (window.VISUAL_RESET_DATE) {
+            const statusBadge = document.getElementById('reset-status');
+            if (statusBadge) {
+                statusBadge.innerText = "NODE STATUS: RESET_ACTIVE";
+                statusBadge.style.color = "var(--primary-red)";
+                statusBadge.style.textShadow = "0 0 15px rgba(255,37,37,0.4)";
+            }
+        }
+
+        // Admin Logs Logic
+        async function fetchAdminLogs() {
+            try {
+                const snap = await db.ref('admin_logs').orderByChild('time').limitToLast(10).once('value');
+                const list = document.getElementById('admin-log-list');
+                const warningArea = document.getElementById('security-warning-area');
+                if (!snap.exists()) {
+                    list.innerHTML = '<div style="text-align: center; padding: 2rem; opacity: 0.3;">NO ACTIVITY RECORDED.</div>';
+                    return;
+                }
+
+                const data = [];
+                snap.forEach(child => {
+                    data.push(child.val());
+                });
+                data.reverse();
+
+                let html = '';
+                data.forEach((log, index) => {
+                    const time = new Date(log.time).toLocaleString('id-ID', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' });
+                    const isNewIp = index === 0 && data.length > 1 && log.ip !== data[1].ip;
+
+                    html += `
+                        <div class="admin-log-item">
+                            <div class="log-icon"><i class="ri-shield-user-fill"></i></div>
+                            <div class="log-info">
+                                <div class="log-email">${log.email} ${isNewIp ? '<span style="color:#ffcc00; font-size:0.6rem;">[NEW IP]</span>' : ''}</div>
+                                <div class="log-meta">${log.ip} • ${log.platform || 'Unknown'}</div>
+                            </div>
+                            <div class="log-time">${time}</div>
+                        </div>
+                    `;
+                });
+                list.innerHTML = html;
+
+                // Security Warning in Header
+                if (data.length > 1 && data[0].ip !== data[1].ip) {
+                    warningArea.innerHTML = '<span class="security-alert"><i class="ri-error-warning-fill"></i> NEW IP LOGIN DETECTED</span>';
+                } else {
+                    warningArea.innerHTML = '';
+                }
+
+            } catch (e) {
+                console.error("Failed to fetch admin logs", e);
+            }
+        }
+
+        initDashboard();
+        fetchAdminLogs();
+
+        // Particles Background
+        const canvas = document.createElement('canvas');
+        canvas.id = 'particles-canvas';
+        document.getElementById('site-bg').appendChild(canvas);
+        const pctx = canvas.getContext('2d');
+        let pts = [];
+
+        function resize() {
+            canvas.width = window.innerWidth;
+            canvas.height = window.innerHeight;
+        }
+        window.onresize = resize;
+        resize();
+
+        class Pt {
+            constructor() {
+                this.x = Math.random() * canvas.width;
+                this.y = Math.random() * canvas.height;
+                this.s = Math.random() * 2 + 0.5;
+                this.dx = (Math.random() - 0.5) * 0.5;
+                this.dy = (Math.random() - 0.5) * 0.5;
+            }
+            update() {
+                this.x += this.dx;
+                this.y += this.dy;
+                if (this.x < 0 || this.x > canvas.width) this.dx *= -1;
+                if (this.y < 0 || this.y > canvas.height) this.dy *= -1;
+            }
+            draw() {
+                pctx.fillStyle = 'rgba(255,31,31,0.2)';
+                pctx.beginPath();
+                pctx.arc(this.x, this.y, this.s, 0, Math.PI * 2);
+                pctx.fill();
+            }
+        }
+
+        for (let i = 0; i < 60; i++) pts.push(new Pt());
+        function anim() {
+            pctx.clearRect(0, 0, canvas.width, canvas.height);
+            pts.forEach(p => { p.update(); p.draw(); });
+            requestAnimationFrame(anim);
+        }
+        anim();
+        // Sidebar Collapse Logic
+        function toggleSidebar() {
+            const layout = document.querySelector('.stats-layout');
+            layout.classList.toggle('sidebar-collapsed');
+            const isCollapsed = layout.classList.contains('sidebar-collapsed');
+            localStorage.setItem('admin_sidebar_collapsed', isCollapsed);
+        }
+
+        // Apply initial state
+        document.addEventListener('DOMContentLoaded', () => {
+            const isCollapsed = localStorage.getItem('admin_sidebar_collapsed') === 'true';
+            if (isCollapsed && window.innerWidth > 1100) {
+                document.querySelector('.stats-layout').classList.add('sidebar-collapsed');
+            }
+        });
+
+        // Mobile Navigation Toggle
+        function toggleMobileNav() {
+            const sidebar = document.querySelector('.stats-sidebar');
+            const icon = document.getElementById('menu-icon');
+            sidebar.classList.toggle('active');
+
+            if (sidebar.classList.contains('active')) {
+                icon.className = 'ri-close-line';
+            } else {
+                icon.className = 'ri-menu-4-fill';
+            }
+        }
+
+        // Close dropdown/drawer on click outside
+        document.addEventListener('click', (e) => {
+            const sidebar = document.querySelector('.stats-sidebar');
+            const toggle = document.querySelector('.mobile-menu-toggle');
+            if (window.innerWidth <= 900 && !sidebar.contains(e.target) && !toggle.contains(e.target)) {
+                sidebar.classList.remove('active');
+                document.getElementById('menu-icon').className = 'ri-menu-4-fill';
+            }
+        });
+    </script>
+
+    <!-- Modal HTML -->
+    <div id="ksx-modal-overlay">
+        <div class="ksx-modal">
+            <div class="modal-icon"><i class="ri-error-warning-line"></i></div>
+            <div class="modal-title">KONFIRMASI</div>
+            <div id="ksx-modal-desc" class="modal-desc">ANDA YAKIN?</div>
+
+            <!-- PASSWORD SECTION (Hidden until countdown ends) -->
+            <div id="modal-pin-section" class="modal-pin-container">
+                <label class="pin-label">KONFIRMASI PASSWORD ADMIN</label>
+                <input type="password" id="reset-pin-input" class="pin-input" placeholder="Masukkan Password Akun">
+            </div>
+
+            <div class="modal-actions">
+                <button class="btn-modal btn-modal-cancel" onclick="handleModal(false)">TIDAK</button>
+                <button class="btn-modal btn-modal-confirm" onclick="handleModal(true)">YA</button>
+            </div>
+        </div>
+    </div>
+</body>
+
+</html>

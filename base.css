@@ -1,0 +1,55 @@
+/* Admin Base CSS - Portable Version */
+:root {
+    --bg-color: #030303;
+    --surface-color: #0c0c0c;
+    --surface-hover: #141414;
+    --surface-2: #111111;
+    --primary-color: #ff1111;
+    --primary-glow: rgba(255, 17, 17, 0.55);
+    --primary-dim: rgba(255, 17, 17, 0.15);
+    --secondary-color: #ff5533;
+    --accent-color: #ff6600;
+    --text-color: #ffffff;
+    --text-muted: #777777;
+    --text-dim: #444444;
+    --border-color: #1e1e1e;
+    --border-red: rgba(255, 17, 17, 0.25);
+    --glass-bg: rgba(255, 17, 17, 0.04);
+}
+
+* {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+}
+
+body {
+    background-color: transparent;
+    color: var(--text-color);
+    font-family: 'Inter', sans-serif;
+    min-height: 100vh;
+}
+
+.text-gradient {
+    background: linear-gradient(135deg, #ff3300, #ff0055, #ff6600);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+}
+
+.hidden {
+    display: none !important;
+}
+
+/* Minimal resets for admin compatibility */
+h1,
+h2,
+h3 {
+    font-family: 'Orbitron', sans-serif;
+    text-transform: uppercase;
+}
+
+a {
+    text-decoration: none;
+    color: inherit;
+}
