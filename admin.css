@@ -23,7 +23,6 @@ body.admin-body {
     color: #fff;
     font-family: 'Inter', sans-serif;
     min-height: 100vh;
-    overflow-x: hidden;
     position: relative;
     margin: 0;
     width: 100%;
@@ -780,3 +779,5 @@ body.admin-body {
     transform: translateX(-50%) translateY(0);
     opacity: 1;
 }
+
+
